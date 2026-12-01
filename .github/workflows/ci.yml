@@ -50,7 +50,7 @@ jobs:
           if ($hash -ne '0954955fe5fbcc1311b19efbeb84768d86bb40af5e8e6e0f27de5fc2ac80ea2c') { throw "Unexpected FFmpeg SDK $hash" }
           Expand-Archive .deps/ffmpeg-8.1-gpl-shared.zip -DestinationPath .deps
           "FFMPEG_DIR=$PWD\.deps\$env:FFMPEG_BUILD" | Out-File -Append $env:GITHUB_ENV
-          "$PWD\.deps\$env:FFMPEG_BUILDin" | Out-File -Append $env:GITHUB_PATH
+          "$PWD\.deps\$env:FFMPEG_BUILD\bin" | Out-File -Append $env:GITHUB_PATH
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

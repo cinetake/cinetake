@@ -28,7 +28,9 @@ param(
     # Fixed build inputs, uploaded once to the "build-inputs" release before the first
     # version tag; their SHA-256 must match the pins in .github/workflows/release.yml.
     [string]$FfmpegZip,
-    [string]$HelperDir
+    [string]$HelperDir,
+    # Maintenance push of main only (for example a CI fix): no tag, no release.
+    [switch]$NoTag
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -125,8 +127,9 @@ $env:GIT_AUTHOR_EMAIL = $email; $env:GIT_COMMITTER_EMAIL = $email
 $env:GIT_AUTHOR_DATE = $date; $env:GIT_COMMITTER_DATE = $date
 try {
     git -C $Clone -c core.autocrlf=false add -A
-    git -C $Clone commit -q -m "Cinetake $Version"
-    git -C $Clone tag -a "v$Version" -m "Cinetake $Version"
+    $message = if ($NoTag) { "Cinetake $Version (maintenance)" } else { "Cinetake $Version" }
+    git -C $Clone commit -q -m $message
+    if (-not $NoTag) { git -C $Clone tag -a "v$Version" -m "Cinetake $Version" }
     $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$token"))
     $remote = "https://github.com/$Owner/$Repository.git"
     function Invoke-PublicPush([string[]]$Refs) {
@@ -134,6 +137,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Push of $($Refs -join ', ') failed." }
     }
     Invoke-PublicPush @('main')
+    if ($NoTag) { "Pushed main as $name (no tag)."; return }
 
     # The release workflow needs the build inputs before the tag arrives.
     $repoApi = "https://api.github.com/repos/$Owner/$Repository"
