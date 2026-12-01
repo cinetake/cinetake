@@ -1,0 +1,35 @@
+Optional private estimated word-point helper
+===========================================
+
+ct-speech-words.exe: 1703424 bytes
+SHA-256: d9d70336076836c5d7b2911c141f6aea248e05505bc982d75787bbe2253fa6ca
+Protocol build identity: 2d61275ce3d5b32bb06a1f24059901abc924ca2cb67b2e3d25acbc15b1bfb5a3
+
+This separate helper uses the private CTP4WRD1 result protocol and returns
+estimated native text-token points for requests up to20 seconds. These points
+are not word ends, cutting intervals or independently accurate word boundaries.
+The Small/R4 and ordinary Turbo helpers retain their separate identities.
+
+Complete adapter source, build recipe, source inventory and declared patches are
+in tools/transcription-helper/words in the application's corresponding source.
+The adapter/local changes use GPL-3.0-or-later (LICENSE.txt). Build/source hashes
+are recorded in SpeechWordsHelper-BUILD.json. The canonical build identity hashes
+the exact compact sorted build-identity-input.json bytes including final LF.
+
+whisper.cpp/ggml source is pinned to f049fff95a089aa9969deb009cdd4892b3e74916:
+https://github.com/ggml-org/whisper.cpp/tree/f049fff95a089aa9969deb009cdd4892b3e74916
+Its MIT text is SpeechWordsHelper-whisper-LICENSE.txt. The complete1882-file stock
+inventory is pinned separately. Only src/whisper.cpp changes: the physical-PCM
+support patch plus its explicit DTW predicate extension. The experimental DTW
+algorithm itself is unchanged. This is not an unmodified upstream binary.
+
+Inherited VAD plumbing comes from OpenScreen's MIT helper at
+8ecc76b7735efcc17866929cdc05a7d877b17008:
+https://github.com/getopenscreen/openscreen
+See SpeechWordsHelper-OpenScreen-LICENSE.txt. Original-source VAD islands use
+fixed real500ms context. No heuristic token timestamps, inferred word ends,
+output-time clamping, padding, fallback, HTTP/Node/Electron runtime or acquisition
+is introduced. No model, user recording, source transcript or project is bundled.
+
+This notice records provenance and build identity. It does not itself authorize
+public distribution or assert broad timing accuracy/platform/LMS acceptance.

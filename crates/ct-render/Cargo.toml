@@ -1,0 +1,16 @@
+[package]
+name = "ct-render"
+description = "GPU compositor (wgpu): layers with transforms, opacity and crop; offscreen rendering"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+wgpu.workspace = true
+pollster.workspace = true
+bytemuck.workspace = true
+log.workspace = true
+thiserror.workspace = true

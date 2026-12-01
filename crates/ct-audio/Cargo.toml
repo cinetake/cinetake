@@ -1,0 +1,19 @@
+[package]
+name = "ct-audio"
+description = "Audio output device, playback clock and audio effects (DSP)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+ct-model.workspace = true
+cpal.workspace = true
+nnnoiseless.workspace = true
+ebur128.workspace = true
+rustfft.workspace = true
+rtrb.workspace = true
+thiserror.workspace = true
+log.workspace = true

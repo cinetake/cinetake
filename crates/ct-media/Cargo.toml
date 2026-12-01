@@ -1,0 +1,18 @@
+[package]
+name = "ct-media"
+description = "Media I/O on top of FFmpeg: probing, decoding, thumbnails, waveforms, encoding"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+ct-model.workspace = true
+ffmpeg-next.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+tempfile = "3.27"

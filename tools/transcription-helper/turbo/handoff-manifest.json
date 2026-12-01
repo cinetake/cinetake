@@ -1,0 +1,63 @@
+{
+  "status": "CONDITIONAL_D095_SOURCE_HANDOFF_CRITICAL_PASS_FULL_COMPARISON_PENDING",
+  "owned_root": "tools/transcription-helper/turbo",
+  "files": [
+    {
+      "path": "01-decode-time-pcm-support.patch",
+      "bytes": 6334,
+      "sha256": "3835468c7d9999a3f8896342791add4ec7436a5b1a8c98498fd517bf44002396"
+    },
+    {
+      "path": "build-identity-input.json",
+      "bytes": 2982,
+      "sha256": "237320112dfe3ee12e1a188f302ed0b13fb5a36101d01ba6e3cfabebda38bc1a"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "bytes": 2082,
+      "sha256": "32db129886408a5513532953ed012f35f8ca2bc965c36c20d68bb25c1fd0b9d3"
+    },
+    {
+      "path": "main.cpp",
+      "bytes": 13269,
+      "sha256": "8dc22aa4d6566d72bfc5416b19bfcaca0c1ad47fbedba8c3b8ce3746dcaf7077"
+    },
+    {
+      "path": "NOTICE.md",
+      "bytes": 1824,
+      "sha256": "caf43188abb4a25bb8932d3c069244b4a5716b51c0076f54bcfa220cb8270dda"
+    },
+    {
+      "path": "OpenScreen-LICENSE",
+      "bytes": 1121,
+      "sha256": "0b7901acee37b04fc948fa01ac25a9d283f78900a43f0f9062a7759cb6bbaa5b"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5960,
+      "sha256": "a96e5d0bfdb8fe4c45f077fd3a0e0d55966131a102cd05baf22bd3ccc14b7b1d"
+    },
+    {
+      "path": "release.json",
+      "bytes": 6579,
+      "sha256": "e368d4761ab1f5a4a87948d84bd0a82b8604fe7840b270f228f028fc60e819a6"
+    },
+    {
+      "path": "stock-tree-manifest.json",
+      "bytes": 342783,
+      "sha256": "6eb6fec708d21232bd140326b09932bd2a8f228efe91497fda656e624dd9e19b"
+    },
+    {
+      "path": "whisper-LICENSE",
+      "bytes": 1078,
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "path": "whisper.cpp",
+      "bytes": 334178,
+      "sha256": "759e0e60afb358a813c52bf85be9cf2b12120457825e91fd40f45d339f5113db"
+    }
+  ],
+  "performed": "Exact local byte copies and SHA256/receipt reads only; no build, native run, network, binary/model copy or package",
+  "recipe_id": "237320112dfe3ee12e1a188f302ed0b13fb5a36101d01ba6e3cfabebda38bc1a"
+}

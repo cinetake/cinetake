@@ -1,0 +1,91 @@
+{
+  "schema": "cinetake-word-package-build-v1",
+  "status": "QUALIFIED_BOUNDED_APP_PRIVATE_LOCAL_PACKAGE",
+  "helper": {
+    "bytes": 1703424,
+    "sha256": "d9d70336076836c5d7b2911c141f6aea248e05505bc982d75787bbe2253fa6ca",
+    "build_id": "2d61275ce3d5b32bb06a1f24059901abc924ca2cb67b2e3d25acbc15b1bfb5a3"
+  },
+  "source_files": [
+    {
+      "path": "main.cpp",
+      "bytes": 15732,
+      "sha256": "3aaebbb95c680a8c4a59352e0728edd5670457005630c128416c23d40f7a9ec7"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "bytes": 2124,
+      "sha256": "0edbf96fb5b69141b1d450082b8b6a7a2fc38e4b65917211beef6ea68a0237e4"
+    },
+    {
+      "path": "whisper.cpp",
+      "bytes": 334142,
+      "sha256": "2f29db40f5692a109bee4f04f3a64b06d45f056a542a7564341f272eca2026f9"
+    },
+    {
+      "path": "01-decode-time-pcm-support.patch",
+      "bytes": 6334,
+      "sha256": "3835468c7d9999a3f8896342791add4ec7436a5b1a8c98498fd517bf44002396"
+    },
+    {
+      "path": "02-dtw-support-domain.patch",
+      "bytes": 541,
+      "sha256": "52b537a6e145bee62195e3f1bbb0aa13eb9c2118e710ddbccca4c5683b5b774f"
+    },
+    {
+      "path": "03-quiet-word-result.patch",
+      "bytes": 14085,
+      "sha256": "54a2671598da0f374fdc3a5ea4d4d76a03b34815ac0b7717a25fb7bddb051650"
+    },
+    {
+      "path": "stock-tree-manifest.json",
+      "bytes": 342783,
+      "sha256": "6eb6fec708d21232bd140326b09932bd2a8f228efe91497fda656e624dd9e19b"
+    },
+    {
+      "path": "build-identity-input.json",
+      "bytes": 1375,
+      "sha256": "2d61275ce3d5b32bb06a1f24059901abc924ca2cb67b2e3d25acbc15b1bfb5a3"
+    },
+    {
+      "path": "build-id.txt",
+      "bytes": 65,
+      "sha256": "2fcfc55f3e0100b27e90888524e846c64090520420c35f01019d6aed38614664"
+    },
+    {
+      "path": "whisper-LICENSE",
+      "bytes": 1078,
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "path": "OpenScreen-LICENSE",
+      "bytes": 1121,
+      "sha256": "0b7901acee37b04fc948fa01ac25a9d283f78900a43f0f9062a7759cb6bbaa5b"
+    },
+    {
+      "path": "NOTICE.md",
+      "bytes": 1149,
+      "sha256": "da0a6152d82465e985e19152bbc9e664f3cc3210113f201d14c5016b0c3b8991"
+    },
+    {
+      "path": "PROTOCOL.md",
+      "bytes": 2628,
+      "sha256": "576b635cc9dc4cae8035c8670e5ffb93af3539c0e9be8e45bdf8f193adf2ef91"
+    },
+    {
+      "path": "PACKAGE-SOURCE.txt",
+      "bytes": 2104,
+      "sha256": "d79d27ba3ce531fd067ddd52e3fd707bb3e85e81e520be722cd15cc57a2103d6"
+    }
+  ],
+  "stock_revision": "f049fff95a089aa9969deb009cdd4892b3e74916",
+  "pristine_whisper_cpp_sha256": "a884ff3eb3bbf7558958c4d06a299cd8d97d87a7d5c7aac9138b8ff6a2ef04d7",
+  "modified_whisper_cpp_sha256": "2f29db40f5692a109bee4f04f3a64b06d45f056a542a7564341f272eca2026f9",
+  "stock_file_count": 1882,
+  "changed_stock_paths": [
+    "src/whisper.cpp"
+  ],
+  "openscreen_revision": "8ecc76b7735efcc17866929cdc05a7d877b17008",
+  "models_included": false,
+  "purpose": "Estimated word moments; no word ends or cuts; provenance is not public distribution authorization."
+}

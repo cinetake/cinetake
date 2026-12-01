@@ -1,0 +1,165 @@
+{
+  "schema": "cinetake-turbo-helper-release-v1",
+  "status": "WINDOWS_PROFILE_SOURCE_ADOPTED_AFTER_FOCUSED_AND_NATIVE_APP_CHECKS",
+  "product_adopted": true,
+  "distribution_authorized": true,
+  "combined_product_compiled": true,
+  "build_id": "237320112dfe3ee12e1a188f302ed0b13fb5a36101d01ba6e3cfabebda38bc1a",
+  "build_id_derivation": "SHA256 of exact canonical UTF8 build-identity-input.json bytes: sorted compact JSON INCLUDING final LF. Historical source_only:true and context_samples_per_edge:8000 remain intentionally unchanged.",
+  "source_candidate_manifest_sha256": "22c4d3ffdb30ff570a016bfd2a55ca1ac4cbb08efd3b4d030fa3c70bdabb73cb",
+  "whisper_revision": "f049fff95a089aa9969deb009cdd4892b3e74916",
+  "openscreen_revision": "8ecc76b7735efcc17866929cdc05a7d877b17008",
+  "stock_source_sha256": "a884ff3eb3bbf7558958c4d06a299cd8d97d87a7d5c7aac9138b8ff6a2ef04d7",
+  "patched_source_sha256": "759e0e60afb358a813c52bf85be9cf2b12120457825e91fd40f45d339f5113db",
+  "stock_files": 1882,
+  "modified_stock_files": [
+    "src/whisper.cpp"
+  ],
+  "helper_delta_provenance": {
+    "basis_sha256": "c16a9af5bcf0fc0b893073518fc56cb37cd8139a43ea3263bee561ba05b345aa",
+    "retained_prep_patch": "target/phase13-p4-vad-islands-prep/01-vad-islands.patch",
+    "sha256": "92a85e41b220b1f72860d164a0734aa607dd8c0c343c70bdb682bb6440ee44ee",
+    "included_as_complete_source": "main.cpp"
+  },
+  "executable": {
+    "built_name": "ct-speech.exe",
+    "conditional_adjacent_name": "ct-speech-turbo.exe",
+    "bytes": 1701888,
+    "sha256": "d2ec401aa10185ae065558c0d9c405b754d8b4d7705d65c1d2fb432e52534439",
+    "build_id": "237320112dfe3ee12e1a188f302ed0b13fb5a36101d01ba6e3cfabebda38bc1a",
+    "included": false
+  },
+  "model": {
+    "bytes": 874188075,
+    "name": "ggml-large-v3-turbo-q8_0.bin",
+    "sha256": "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
+    "included": false
+  },
+  "vad": {
+    "bytes": 885098,
+    "name": "ggml-silero-v6.2.0.bin",
+    "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+    "included": false
+  },
+  "runtime_policy": {
+    "cancellation": "Existing owner-controlled forced termination of the entire one-request process; no new in-helper callback or cancellation policy",
+    "caps": {
+      "per_segment_text_bytes": 65536,
+      "whole_job_segments": 4096,
+      "whole_job_text_bytes": 1048576
+    },
+    "context_policy": "Expand each validated span by fixed original samples; clip expansion only to [0,n]; merge overlapping or touching expanded spans",
+    "context_samples_per_edge": 8000,
+    "cpu_threads": 4,
+    "input": "Complete original PCM16 request and EOF before VAD; original float buffer retained without concatenation or synthetic samples",
+    "island_admission": "Sorted strictly disjoint positive spans inside [0,n], summed lengths <= n, at most 512 calls",
+    "maximum_asr_calls": 512,
+    "maximum_source_frames": 9600000,
+    "maximum_vad_spans": 512,
+    "publication": "Copy checked native text and sample intervals before next whisper_full; one all-or-none result after every island succeeds; no partial segment frames",
+    "recognition": "One model context per job, sequential whisper_full on pcm.data()+from and end-from; no_context pinned true; otherwise identical D094 parameters",
+    "rescue_policy": "None: no fixed-duration chunking, adaptive context, text-based result removal, alternate model or outer runtime fallback",
+    "sample_rate": 16000,
+    "time_mapping": "Validate raw centiseconds >=0 and safe *160, both endpoints <= own island length and end>start, then checked addition of island.from; no native-time clamp or nearest-island mapping",
+    "vad": "Pinned whisper_vad_default_params; all spans validated by unchanged D094 finite/time/order/count admission before deriving islands",
+    "zero_vad": "Empty result, no ASR calls"
+  },
+  "native_build": {
+    "head": "25107b0aebd048a9700225ed70c3dd67ed7a107c",
+    "platform": "x86_64-pc-windows-msvc",
+    "cmake": "4.1.2",
+    "generator": "Visual Studio 17 2022",
+    "compiler": "MSVC 19.44.35228.0",
+    "windows_sdk": "10.0.26100.0",
+    "configure_exit": 0,
+    "build_exit": 0,
+    "configure_log_sha256": "9c9e9aef091be0ff32d378ddbff704985afb8c9e9176324fee0e901212174c6a",
+    "build_log_sha256": "b8660af855e32039b39a5988e893ad373c7b2929f179d76ce609672d18ce5a77",
+    "upstream_cmake_ggml_version": "0.15.1",
+    "upstream_cmake_inherited_git_label": "25107b0",
+    "label_is_source_pin": false
+  },
+  "observation_at_source_handoff": {
+    "critical_case": "DE-quiet",
+    "status": "PASS",
+    "literal_word_errors": 0,
+    "literal_character_errors": 0,
+    "range_v1_word_errors": 0,
+    "range_v1_character_errors": 0,
+    "critical_summary_sha256": "4fafdcd1e54632af8acd7901d22d35e38793f1c0e7148214b7132ba450257b9f",
+    "full_eleven_request_comparison": "PENDING; Root owns execution and outcome",
+    "application_acceptance": "not claimed",
+    "scope": "critical observation only, no product adoption or distribution"
+  },
+  "files": [
+    {
+      "path": "01-decode-time-pcm-support.patch",
+      "bytes": 6334,
+      "sha256": "3835468c7d9999a3f8896342791add4ec7436a5b1a8c98498fd517bf44002396"
+    },
+    {
+      "path": "build-identity-input.json",
+      "bytes": 2982,
+      "sha256": "237320112dfe3ee12e1a188f302ed0b13fb5a36101d01ba6e3cfabebda38bc1a"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "bytes": 2082,
+      "sha256": "32db129886408a5513532953ed012f35f8ca2bc965c36c20d68bb25c1fd0b9d3"
+    },
+    {
+      "path": "main.cpp",
+      "bytes": 13269,
+      "sha256": "8dc22aa4d6566d72bfc5416b19bfcaca0c1ad47fbedba8c3b8ce3746dcaf7077"
+    },
+    {
+      "path": "NOTICE.md",
+      "bytes": 1824,
+      "sha256": "caf43188abb4a25bb8932d3c069244b4a5716b51c0076f54bcfa220cb8270dda"
+    },
+    {
+      "path": "OpenScreen-LICENSE",
+      "bytes": 1121,
+      "sha256": "0b7901acee37b04fc948fa01ac25a9d283f78900a43f0f9062a7759cb6bbaa5b"
+    },
+    {
+      "path": "README.md",
+      "bytes": 6253,
+      "sha256": "26275395da070b1359b8651af4156ff7b8c531a815f51a9bb566115c2fd865fa"
+    },
+    {
+      "path": "stock-tree-manifest.json",
+      "bytes": 342783,
+      "sha256": "6eb6fec708d21232bd140326b09932bd2a8f228efe91497fda656e624dd9e19b"
+    },
+    {
+      "path": "whisper-LICENSE",
+      "bytes": 1078,
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "path": "whisper.cpp",
+      "bytes": 334178,
+      "sha256": "759e0e60afb358a813c52bf85be9cf2b12120457825e91fd40f45d339f5113db"
+    }
+  ],
+  "normal_binaries_built": true,
+  "verification": {
+    "critical_summary_sha256": "4fafdcd1e54632af8acd7901d22d35e38793f1c0e7148214b7132ba450257b9f",
+    "comparison_summary_sha256": "f127892311e50ce4d0ad7dd01d8642194f390efa263c62ec08a4cdb7088f5682",
+    "comparison": "11/11 PASS, unchanged budgets plus approved prospective range_v1; old failures preserved",
+    "app_summary_sha256": "218e0796ac10644c18fa613112dad1c1520d84ac9130a2be08365d34ef1534df",
+    "retained_R4_summary_sha256": "a305642dc6b12c139f3f317d179438f38bc533b0d49611c69f2403341700df3c",
+    "focused_summary_sha256": "a787b097c50cb6b5dac9b598d2c90827eb6612278e8727c17ccc2c989f12d080",
+    "limits": "Four male public utterances/48.42s plus compositions/silence; no broad quality/wordtiming/platform/device/LMS or new portable claim",
+    "binaries_summary_sha256": "85c517acc449de7cf131c414c83a483289fbf24b99d91435d559ba1c6c6cbaf5"
+  },
+  "distribution_decision": {
+    "scope": "private local Windows portable only; no external publication, models or user media",
+    "version": "0.1.0-phase13.source-transcripts",
+    "source_gate_head": "9a52c0fdace14d2774cdf7b3996c88250ae92db0",
+    "gate_completion_sha256": "81b50a3f1b10b5a3bbd25b8f5aaf607f319135d490e299c6d4080b93ac34163f",
+    "utc": "2026-11-11T18:43:42.200333+00:00",
+    "runtime": "unchanged9a52c0f combined tested tree; docs/tools/metadata successor only"
+  }
+}

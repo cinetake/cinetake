@@ -1,0 +1,115 @@
+{
+  "format": "scene-package",
+  "version": "1.0",
+  "requiredFeatures": [],
+  "optionalFeatures": [],
+  "kind": "recording",
+  "id": "pkg_recording",
+  "createdAt": "2026-11-05T10:12:00+01:00",
+  "generator": {
+    "name": "scene-package-spec fixture builder",
+    "version": "0.4.0"
+  },
+  "language": "en-US",
+  "disclosure": {
+    "deepfake": "unreviewed",
+    "platformFlags": {
+      "youtubeGenAi": "unreviewed"
+    }
+  },
+  "files": [
+    {
+      "path": "media/recording.mp4",
+      "bytes": 120668,
+      "sha256": "4c2f53730f833d2d156160e82cd552bd53b4f0a2acfbf718047d055487ab3032"
+    }
+  ],
+  "media": [
+    {
+      "id": "vid_rec",
+      "kind": "video",
+      "path": "media/recording.mp4",
+      "width": 160,
+      "height": 90,
+      "duration": 2822400000,
+      "frameRate": {
+        "num": 30,
+        "den": 1
+      },
+      "audioStreams": [
+        {
+          "sampleRate": 48000,
+          "channels": 1,
+          "language": "en-US"
+        }
+      ],
+      "provenance": {
+        "status": "unknown",
+        "reasons": []
+      },
+      "rights": {
+        "redistributable": true,
+        "license": "user-owned",
+        "source": "own screen recording"
+      }
+    }
+  ],
+  "recording": {
+    "mediaId": "vid_rec",
+    "title": "Exporting a project",
+    "chapters": [
+      {
+        "id": "chp_1",
+        "start": 0,
+        "title": "Intro"
+      },
+      {
+        "id": "chp_2",
+        "start": 1411200000,
+        "title": "Export"
+      }
+    ],
+    "transcript": {
+      "id": "trn_rec",
+      "mediaId": "vid_rec",
+      "audioStream": 0,
+      "language": "en-US",
+      "wordTimingSource": "recognition",
+      "cues": [
+        {
+          "start": 352800000,
+          "end": 1058400000,
+          "text": "Open the export dialog."
+        },
+        {
+          "start": 1764000000,
+          "end": 2469600000,
+          "text": "Choose MP4.",
+          "words": [
+            {
+              "bytes": [
+                0,
+                6
+              ],
+              "start": 1764000000,
+              "end": 2116800000
+            },
+            {
+              "bytes": [
+                7,
+                10
+              ]
+            },
+            {
+              "bytes": [
+                10,
+                11
+              ],
+              "at": 2328480000
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

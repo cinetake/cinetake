@@ -1,0 +1,1084 @@
+{
+  "packages/minimal-project.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/full-project.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "warnings": []
+  },
+  "packages/ntsc-2997-audio.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/ntsc-5994-audio.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/project-cut.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": true,
+      "project-dev-0": false
+    }
+  },
+  "manifests/valid/project-cut.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": true,
+      "project-dev-0": false
+    }
+  },
+  "manifests/valid/project-cut-refused-unequal-fade.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": false
+    }
+  },
+  "manifests/valid/project-cut-refused-picture-opacity.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": false
+    }
+  },
+  "manifests/valid/project-cut-refused-caption-width.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": false
+    }
+  },
+  "manifests/valid/project-cut-refused-markers.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": false
+    }
+  },
+  "manifests/valid/project-cut-refused-sample-rate.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": false
+    }
+  },
+  "manifests/valid/project-cut-refused-fade-fit.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": false
+    }
+  },
+  "manifests/valid/project-cut-refused-short-sound.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "project-cut-1": false
+    }
+  },
+  "packages/shotlist.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/takes.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/recording.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/zip-data-descriptor.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/zip-data-descriptor-nosig.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/zip64.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/zip64-data-descriptor.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/zip-deflate-and-directories.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "packages/version-1-1-forward.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "warnings": [
+      "RDR-003",
+      "SCH-002",
+      "SEM-024",
+      "VER-002"
+    ]
+  },
+  "packages/unknown-required-feature.scenepkg": {
+    "valid": true,
+    "accepted": false,
+    "errors": [
+      "RDR-001"
+    ],
+    "warnings": [
+      "SEM-024"
+    ]
+  },
+  "packages/major-version-2.scenepkg": {
+    "valid": false,
+    "accepted": false,
+    "errors": [
+      "VER-001"
+    ]
+  },
+  "packages/bad-path-traversal.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-021"
+    ]
+  },
+  "packages/bad-absolute-path.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-021"
+    ]
+  },
+  "packages/bad-colon.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-021"
+    ]
+  },
+  "packages/bad-backslash.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-021"
+    ]
+  },
+  "packages/bad-reserved-name.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-022"
+    ]
+  },
+  "packages/bad-non-ascii-name.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-020"
+    ]
+  },
+  "packages/bad-duplicate-names.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-023"
+    ]
+  },
+  "packages/bad-case-collision.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-024"
+    ]
+  },
+  "packages/bad-file-directory-conflict.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-025"
+    ]
+  },
+  "packages/bad-symlink.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-030"
+    ]
+  },
+  "packages/bad-reparse-point.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-030"
+    ]
+  },
+  "packages/bad-encrypted.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-010"
+    ]
+  },
+  "packages/bad-method-bzip2.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-012"
+    ]
+  },
+  "packages/bad-local-name-mismatch.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-040"
+    ]
+  },
+  "packages/bad-local-size-mismatch.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-040"
+    ]
+  },
+  "packages/bad-descriptor-mismatch.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-041"
+    ]
+  },
+  "packages/bad-crc-mismatch.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-065"
+    ]
+  },
+  "packages/bad-archive-comment.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-003"
+    ]
+  },
+  "packages/bad-trailing-data.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-003"
+    ]
+  },
+  "packages/bad-prepended-data.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-050"
+    ]
+  },
+  "packages/bad-gap-between-entries.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-051"
+    ]
+  },
+  "packages/bad-overlapping-entries.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-051"
+    ]
+  },
+  "packages/bad-compression-bomb.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-061"
+    ]
+  },
+  "packages/bad-no-manifest.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-063"
+    ]
+  },
+  "packages/bad-unlisted-file.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-070"
+    ]
+  },
+  "packages/bad-missing-file.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-071"
+    ]
+  },
+  "packages/bad-files-bytes.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-072"
+    ]
+  },
+  "packages/bad-files-sha256.scenepkg": {
+    "valid": false,
+    "errors": [
+      "ZIP-073"
+    ]
+  },
+  "packages/bad-duplicate-json-keys.scenepkg": {
+    "valid": false,
+    "errors": [
+      "JSON-004"
+    ]
+  },
+  "packages/bad-deep-nesting.scenepkg": {
+    "valid": false,
+    "errors": [
+      "JSON-006"
+    ]
+  },
+  "packages/bad-oversized-image.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-002",
+      "MED-009"
+    ]
+  },
+  "packages/bad-dimension-mismatch.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-002"
+    ]
+  },
+  "packages/bad-alpha-mismatch.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-003"
+    ]
+  },
+  "packages/bad-disguised-playlist.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-001"
+    ]
+  },
+  "packages/bad-wav-float.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-006"
+    ]
+  },
+  "packages/bad-wav-duration.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-004"
+    ]
+  },
+  "packages/bad-external-data-reference.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-007"
+    ]
+  },
+  "packages/bad-font-collection.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-011"
+    ]
+  },
+  "packages/harness-font-family-mismatch.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "warnings": [
+      "MED-011"
+    ]
+  },
+  "manifests/valid/minimal.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "manifests/valid/full.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "manifests/valid/shotlist.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "manifests/valid/takes.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "manifests/valid/recording.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": []
+  },
+  "manifests/invalid/json-bom.json": {
+    "valid": false,
+    "errors": [
+      "JSON-002"
+    ]
+  },
+  "manifests/invalid/json-invalid-utf8.json": {
+    "valid": false,
+    "errors": [
+      "JSON-001"
+    ]
+  },
+  "manifests/invalid/json-duplicate-key.json": {
+    "valid": false,
+    "errors": [
+      "JSON-004"
+    ]
+  },
+  "manifests/invalid/json-lone-surrogate.json": {
+    "valid": false,
+    "errors": [
+      "JSON-005"
+    ]
+  },
+  "manifests/invalid/json-unsafe-integer.json": {
+    "valid": false,
+    "errors": [
+      "JSON-007"
+    ]
+  },
+  "manifests/invalid/json-integer-spelling.json": {
+    "valid": false,
+    "errors": [
+      "JSON-012"
+    ]
+  },
+  "manifests/invalid/json-exponent-integer.json": {
+    "valid": false,
+    "errors": [
+      "JSON-012"
+    ]
+  },
+  "manifests/invalid/json-trailing-garbage.json": {
+    "valid": false,
+    "errors": [
+      "JSON-003"
+    ]
+  },
+  "manifests/invalid/schema-wrong-format.json": {
+    "valid": false,
+    "errors": [
+      "SCH-003"
+    ]
+  },
+  "manifests/invalid/schema-missing-timeline.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/schema-unknown-member.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/schema-timeline-in-takes.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/schema-frame-rate.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/schema-bad-path.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/schema-negative-time.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/sem-duplicate-id.json": {
+    "valid": false,
+    "errors": [
+      "SEM-001"
+    ]
+  },
+  "manifests/invalid/sem-reserved-file-name.json": {
+    "valid": false,
+    "errors": [
+      "SEM-002",
+      "SEM-003"
+    ]
+  },
+  "manifests/invalid/sem-case-collision.json": {
+    "valid": false,
+    "errors": [
+      "SEM-002",
+      "SEM-003"
+    ]
+  },
+  "manifests/invalid/sem-media-not-in-files.json": {
+    "valid": false,
+    "errors": [
+      "SEM-003"
+    ]
+  },
+  "manifests/invalid/sem-unknown-media.json": {
+    "valid": false,
+    "errors": [
+      "SEM-004"
+    ]
+  },
+  "manifests/invalid/sem-audio-on-video-track.json": {
+    "valid": false,
+    "errors": [
+      "SEM-005"
+    ]
+  },
+  "manifests/invalid/sem-overlap.json": {
+    "valid": false,
+    "errors": [
+      "SEM-006",
+      "SEM-014"
+    ]
+  },
+  "manifests/invalid/sem-over-24h.json": {
+    "valid": false,
+    "errors": [
+      "SEM-007"
+    ]
+  },
+  "manifests/invalid/sem-video-off-grid.json": {
+    "valid": false,
+    "errors": [
+      "SEM-008",
+      "SEM-011"
+    ]
+  },
+  "manifests/invalid/sem-audio-off-grid.json": {
+    "valid": false,
+    "errors": [
+      "SEM-008"
+    ]
+  },
+  "manifests/invalid/sem-image-source-in.json": {
+    "valid": false,
+    "errors": [
+      "SEM-009"
+    ]
+  },
+  "manifests/invalid/sem-source-range.json": {
+    "valid": false,
+    "errors": [
+      "SEM-009"
+    ]
+  },
+  "manifests/invalid/sem-playback-on-image.json": {
+    "valid": false,
+    "errors": [
+      "SEM-010"
+    ]
+  },
+  "manifests/invalid/sem-keyframes-unsorted.json": {
+    "valid": false,
+    "errors": [
+      "SEM-011"
+    ]
+  },
+  "manifests/invalid/sem-keyframe-easing-missing.json": {
+    "valid": false,
+    "errors": [
+      "SEM-011"
+    ]
+  },
+  "manifests/invalid/sem-keyframe-after-end.json": {
+    "valid": false,
+    "errors": [
+      "SEM-011"
+    ]
+  },
+  "manifests/invalid/sem-source-rect-outside.json": {
+    "valid": false,
+    "errors": [
+      "SEM-012"
+    ]
+  },
+  "manifests/invalid/sem-two-base-tracks.json": {
+    "valid": false,
+    "errors": [
+      "SEM-013"
+    ]
+  },
+  "manifests/invalid/sem-no-base-track.json": {
+    "valid": false,
+    "errors": [
+      "SEM-013"
+    ]
+  },
+  "manifests/invalid/sem-transition-not-adjacent.json": {
+    "valid": false,
+    "errors": [
+      "SEM-014"
+    ]
+  },
+  "manifests/invalid/sem-preroll-without-material.json": {
+    "valid": false,
+    "errors": [
+      "SEM-014"
+    ]
+  },
+  "manifests/invalid/sem-transitions-overlap.json": {
+    "valid": false,
+    "errors": [
+      "SEM-014"
+    ]
+  },
+  "manifests/invalid/sem-transition-not-whole-frames.json": {
+    "valid": false,
+    "errors": [
+      "SEM-014"
+    ]
+  },
+  "manifests/invalid/sem-unknown-transition-type.json": {
+    "valid": false,
+    "errors": [
+      "SEM-024"
+    ]
+  },
+  "manifests/invalid/sem-feature-undeclared.json": {
+    "valid": false,
+    "errors": [
+      "SEM-022"
+    ]
+  },
+  "manifests/invalid/sem-feature-both-lists.json": {
+    "valid": false,
+    "errors": [
+      "SEM-022"
+    ]
+  },
+  "manifests/invalid/sem-feature-optional-without-fallback.json": {
+    "valid": false,
+    "errors": [
+      "SEM-022"
+    ]
+  },
+  "manifests/invalid/sem-two-caption-tracks-undeclared.json": {
+    "valid": false,
+    "errors": [
+      "SEM-022"
+    ]
+  },
+  "manifests/invalid/sem-caption-language-twice.json": {
+    "valid": false,
+    "errors": [
+      "SEM-016"
+    ]
+  },
+  "manifests/invalid/sem-cues-overlap.json": {
+    "valid": false,
+    "errors": [
+      "SEM-016"
+    ]
+  },
+  "manifests/invalid/sem-word-outside-cue.json": {
+    "valid": false,
+    "errors": [
+      "SEM-016"
+    ]
+  },
+  "manifests/invalid/sem-word-zero-length.json": {
+    "valid": false,
+    "errors": [
+      "SEM-016"
+    ]
+  },
+  "manifests/invalid/sem-word-not-on-code-point.json": {
+    "valid": false,
+    "errors": [
+      "SEM-016"
+    ]
+  },
+  "manifests/invalid/sem-word-text-mismatch.json": {
+    "valid": false,
+    "errors": [
+      "SEM-016"
+    ]
+  },
+  "manifests/invalid/sem-word-ranges-overlap.json": {
+    "valid": false,
+    "errors": [
+      "SEM-016"
+    ]
+  },
+  "manifests/invalid/schema-word-start-without-end.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/schema-word-point-and-interval.json": {
+    "valid": false,
+    "errors": [
+      "SCH-001"
+    ]
+  },
+  "manifests/invalid/sem-speed-not-reduced.json": {
+    "valid": false,
+    "errors": [
+      "SEM-010"
+    ]
+  },
+  "manifests/invalid/sem-transcript-changed-hash.json": {
+    "valid": false,
+    "errors": [
+      "SEM-028"
+    ]
+  },
+  "manifests/invalid/sem-chapters-not-ascending.json": {
+    "valid": false,
+    "errors": [
+      "SEM-017"
+    ]
+  },
+  "manifests/invalid/sem-fades-too-long.json": {
+    "valid": false,
+    "errors": [
+      "SEM-015"
+    ]
+  },
+  "manifests/invalid/sem-video-audio-without-stream.json": {
+    "valid": false,
+    "errors": [
+      "SEM-015"
+    ]
+  },
+  "manifests/invalid/sem-synthetic-without-reasons.json": {
+    "valid": false,
+    "errors": [
+      "SEM-020"
+    ]
+  },
+  "manifests/invalid/sem-unknown-with-reasons.json": {
+    "valid": false,
+    "errors": [
+      "SEM-020"
+    ]
+  },
+  "manifests/invalid/sem-segment-beyond-media.json": {
+    "valid": false,
+    "errors": [
+      "SEM-020"
+    ]
+  },
+  "manifests/invalid/sem-declared-without-assertion.json": {
+    "valid": false,
+    "errors": [
+      "SEM-020"
+    ]
+  },
+  "manifests/invalid/sem-invalid-date.json": {
+    "valid": false,
+    "errors": [
+      "SEM-031"
+    ]
+  },
+  "manifests/invalid/sem-shot-order-twice.json": {
+    "valid": false,
+    "errors": [
+      "SEM-027"
+    ]
+  },
+  "manifests/invalid/sem-two-preferred-takes.json": {
+    "valid": false,
+    "errors": [
+      "SEM-028"
+    ]
+  },
+  "manifests/invalid/sem-take-number-twice.json": {
+    "valid": false,
+    "errors": [
+      "SEM-028"
+    ]
+  },
+  "manifests/invalid/sem-wrong-content-hash.json": {
+    "valid": false,
+    "errors": [
+      "SEM-028"
+    ]
+  },
+  "manifests/invalid/sem-transcript-other-media.json": {
+    "valid": false,
+    "errors": [
+      "SEM-030"
+    ]
+  },
+  "packages/recording-basic.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": true
+    }
+  },
+  "packages/recording-basic-synthetic.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": true
+    }
+  },
+  "manifests/valid/recording-basic.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": true
+    }
+  },
+  "manifests/valid/recording-basic-synthetic.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": true
+    }
+  },
+  "manifests/valid/b1-partial-last-frame.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": true
+    }
+  },
+  "manifests/valid/b1-refused-unreferenced-original.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "warnings": [
+      "SEM-033"
+    ],
+    "profiles": {
+      "recording-basic-1": false
+    }
+  },
+  "manifests/valid/b1-refused-writer-asserts-non-synthetic.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": false
+    }
+  },
+  "manifests/invalid/b1-equal-time-chapters-not-coalesced.json": {
+    "valid": false,
+    "errors": [
+      "SEM-017"
+    ]
+  },
+  "packages/recording-basic-licensed.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": true
+    }
+  },
+  "manifests/valid/recording-basic-licensed.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "recording-basic-1": true
+    }
+  },
+  "packages/shotlist-b4-r1.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b4-r1.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/shotlist-b4-r2.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b4-r2.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/takes-b4-export-1.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "takes-basic-1": true
+    }
+  },
+  "manifests/valid/takes-b4-export-1.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "takes-basic-1": true
+    }
+  },
+  "packages/takes-b4-export-2.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "takes-basic-1": true
+    }
+  },
+  "manifests/valid/takes-b4-export-2.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "takes-basic-1": true
+    }
+  },
+  "packages/shotlist-b3-text.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "warnings": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b3-text.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/shotlist-b3-r7.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b3-r7.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/shotlist-b3-r8.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b3-r8.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/shotlist-b3-r9.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b3-r9.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/shotlist-b3-undecodable-still.scenepkg": {
+    "valid": false,
+    "errors": [
+      "MED-001"
+    ],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/shotlist-b2-export-1.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b2-export-1.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "packages/shotlist-b2-export-2.scenepkg": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  },
+  "manifests/valid/shotlist-b2-export-2.json": {
+    "valid": true,
+    "accepted": true,
+    "errors": [],
+    "profiles": {
+      "shotlist-meta-1": true
+    }
+  }
+}

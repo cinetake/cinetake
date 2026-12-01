@@ -1,0 +1,9 @@
+//! Additional host-selected profile; ExportStart remains closed opaque-grant only.
+use serde_json::{Value, json};
+pub(super) fn describe(tool: &mut Value) {
+    let command = &mut tool["inputSchema"]["properties"]["command"];
+    let old = command["description"].as_str().expect("command help");
+    command["description"] = json!(format!(
+        "{old} Grants.export_profile also admits audio_wav, selected ONLY by the visible app's exact new .wav destination approval. export_start still accepts ONLY opaque grant, never path/profile/format/range/selection/codec/sample-rate/options. Fixed profile: entire current ROOT timeline from0 through its checked end, original-media shared OfflineMixer, PCM16 signed little-endian stereo48000Hz WAV, no video/GPU or playback/recording device. Preserve shared audio timing: emitted frames=floor(rootEndTicks*48000/TPS), independent of video FPS; require at least1 emitted frame. Before worker/publication, wide-checked ceil(rootEndTicks*48000/TPS)*4 +1MiB header/metadata reserve must be strictly less than u32::MAX. This is a bounded RIFF profile, not RF64 or unlimited long WAV; no unrelated P4/E20 cap applies. Silent mix on a positive visual timeline remains allowed, without audio-detection/readiness promise. Same one-use destination pins/source-alias checks/no-clobber staging/rollback, captured immutable root, owner/ref/Busy/live/pending/keyboard/human work, exact retry and owned ExportRun/status/cancel/actual joined retirement remain. Status completed_frames/total_frames, once reported for audio_wav, count shared4096-sample audio blocks (including a final short block), not video/sample frames; they may be absent before first progress. Cancel is cooperative and retains worker/destination until joined. Export never edits Project/settings/history/selection/focus/playhead/range. Existing MP4/HTML/SCORM Preview/PNG profiles and source clocks stay unchanged."
+    ));
+}

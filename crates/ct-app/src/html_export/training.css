@@ -1,0 +1,29 @@
+#training-video { position: relative; }
+#training-video video { object-fit: contain; }
+#hotspot-overlay { position: absolute; pointer-events: none; overflow: hidden; }
+#hotspot-overlay button {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: auto;
+  overflow: auto;
+  min-width: 0;
+  padding: .2rem;
+  background: #101820d9;
+  color: white;
+  border: 2px solid white;
+  border-radius: .25rem;
+  font-size: clamp(.75rem, 1.6vw, 1rem);
+}
+#hotspot-overlay button[hidden], #training [hidden] { display: none; }
+#hotspot-overlay button:focus-visible { outline-offset: -.3rem; }
+#training { margin-block: 1.5rem; }
+#training button, #hotspot-list button { min-height: 2.75rem; }
+#question-panel { border: .15rem solid currentColor; padding: 1rem; margin-block: 1rem; }
+#question-panel fieldset { min-width: 0; }
+#question-prompt { font-size: 1.15rem; font-weight: 700; }
+#question-prompt, #question-list button[data-open-question] { white-space: pre-wrap; overflow-wrap: anywhere; }
+#question-choices label { display: flex; align-items: start; gap: .5rem; padding: .65rem .3rem; overflow-wrap: anywhere; }
+#question-choices input { flex: 0 0 auto; margin-block-start: .2rem; }
+#question-feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+#training-status { border-block-start: 1px solid currentColor; margin-block: 1rem; }
+#training-status p { margin-block: .5rem; }

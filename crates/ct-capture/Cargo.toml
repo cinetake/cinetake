@@ -1,0 +1,35 @@
+[package]
+name = "ct-capture"
+description = "Screen, window, region, webcam and audio capture plus cursor/input logging"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Device-free Recorder construction is opt-in for integration tests only.
+[features]
+default = []
+test-support = []
+
+[dependencies]
+ct-model.workspace = true
+ct-media.workspace = true
+cpal.workspace = true
+crossbeam-channel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile = "3.27"
+thiserror.workspace = true
+log.workspace = true
+base64.workspace = true
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-capture = "2.0"
+# Webcam capture through Media Foundation (COM interfaces are not in windows-sys).
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Media_MediaFoundation", "Win32_System_Com"] }
+# The `#[implement]` macro (the source reader's callback) refers to it by name.
+windows-core = "0.62"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_System_Com"] }

@@ -1,0 +1,24 @@
+# Build output
+/target/
+**/*.rs.bk
+
+# Third-party binaries and SDKs fetched locally (never committed)
+/.deps/
+
+# Analysis material, scratch data, local test media
+/scratch/
+/test-media/
+*.har
+
+# Editor / OS noise
+.vs/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+.DS_Store
+
+# Local settings for Claude Code
+.claude/settings.local.json
+/dist/
+/.claude/

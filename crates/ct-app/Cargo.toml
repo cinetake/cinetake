@@ -1,0 +1,66 @@
+[package]
+name = "ct-app"
+description = "Desktop application (UI shell, recorder UI, editor UI, CLI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cinetake"
+path = "src/main.rs"
+
+# Console program for scripts (same command line export).
+[[bin]]
+name = "cinetake-cli"
+path = "src/cli_main.rs"
+
+[dependencies]
+ct-brand.workspace = true
+ct-i18n.workspace = true
+ct-model.workspace = true
+ct-media.workspace = true
+ct-audio.workspace = true
+ct-engine.workspace = true
+ct-render.workspace = true
+ct-draw.workspace = true
+ct-capture.workspace = true
+
+eframe.workspace = true
+egui.workspace = true
+egui_extras.workspace = true
+egui-phosphor.workspace = true
+
+anyhow.workspace = true
+log.workspace = true
+env_logger.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+directories.workspace = true
+rfd.workspace = true
+crossbeam-channel.workspace = true
+raw-window-handle = "0.6"
+zip = { version = "9.1", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "=1.1.10", default-features = false, features = ["rust_backend"] }
+tempfile = "3.27"
+same-file = "1.0"
+sha2 = "=0.10.9"
+
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.build-dependencies]
+# Embeds the application icon and version information into both executables.
+winresource = "0.1"
+ct-brand.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The only consumer is the Windows recorder. Future Wayland recording needs the
+# GlobalShortcuts portal rather than this dependency's X11 backend.
+global-hotkey.workspace = true
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_System_SystemInformation", "Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security_Authorization", "Win32_Security_Isolation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_SystemServices", "Win32_Networking_WinHttp", "Win32_System_LibraryLoader", "Win32_System_ProcessStatus"] }
+
+[dev-dependencies]
+ct-capture = { workspace = true, features = ["test-support"] }
+egui_kittest.workspace = true

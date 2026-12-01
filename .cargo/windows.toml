@@ -1,0 +1,4 @@
+# Opt-in configuration for the local Windows x64 FFmpeg SDK (see README).
+# Existing environment settings take precedence, including a different SDK version.
+[env]
+FFMPEG_DIR = { value = ".deps/ffmpeg-n8.1-latest-win64-gpl-shared-8.1", relative = true }

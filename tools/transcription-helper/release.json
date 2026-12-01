@@ -1,0 +1,42 @@
+{
+  "build_id": "5c31ffdc53deb466d980e9ac624d29b2cecb92c0cc77e93a06c4b6174490774c",
+  "files": [
+    {
+      "path": "main.cpp",
+      "basis_sha256": "562b4db5c854be78f5fd8f32d6ea15fe9ccfc1c0cca3b8ddedf9fb28857d4494",
+      "sha256": "562b4db5c854be78f5fd8f32d6ea15fe9ccfc1c0cca3b8ddedf9fb28857d4494"
+    },
+    {
+      "path": "CMakeLists.txt",
+      "basis_sha256": "32db129886408a5513532953ed012f35f8ca2bc965c36c20d68bb25c1fd0b9d3",
+      "sha256": "32db129886408a5513532953ed012f35f8ca2bc965c36c20d68bb25c1fd0b9d3"
+    },
+    {
+      "path": "NOTICE.md",
+      "basis_sha256": "2bc7f04f56e7deb4bfd85975fb600764bf90d9c90ffdfd52fbf557d8d7ea8a98",
+      "sha256": "33edf95d26f795b49ef09e97d79da4515e5fb42bb21280231e9ceb087bbfadeb"
+    },
+    {
+      "path": "OpenScreen-LICENSE",
+      "basis_sha256": "0b7901acee37b04fc948fa01ac25a9d283f78900a43f0f9062a7759cb6bbaa5b",
+      "sha256": "0b7901acee37b04fc948fa01ac25a9d283f78900a43f0f9062a7759cb6bbaa5b"
+    },
+    {
+      "path": "whisper-LICENSE",
+      "basis_sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    }
+  ],
+  "change": "Correct OpenScreen source URL from retained authoritative Stage1 provenance; no code/flags change.",
+  "whisper_revision": "f049fff95a089aa9969deb009cdd4892b3e74916",
+  "openscreen_revision": "8ecc76b7735efcc17866929cdc05a7d877b17008",
+  "executable": {
+    "bytes": 1700864,
+    "sha256": "976dcbbebb846345290b874c2f191e306322e66c4298c0e78c4b6b370ff12ad8",
+    "build_id": "5c31ffdc53deb466d980e9ac624d29b2cecb92c0cc77e93a06c4b6174490774c"
+  },
+  "build_id_derivation": "SHA256 of Python json.dumps({whisper: whisper_revision, files: files}, sort_keys=True).encode(), default separators; basis_sha256 records predecessor provenance, not current file content.",
+  "platform": "x86_64-pc-windows-msvc",
+  "toolchain": "CMake4.1.2, VS17/MSVC19.44.35228.0, WindowsSDK10.0.26100.0",
+  "scope": "CPU stock + explicit VAD, fixed4threads; no model distribution. NOTICE temporary-write approximation is clarified by exact model bytes in the setup guide."
+}

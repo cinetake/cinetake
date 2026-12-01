@@ -1,0 +1,143 @@
+--- a/src/whisper.cpp
++++ b/src/whisper.cpp
+@@ -6174,21 +6174,39 @@
+ // process the logits for the selected decoder
+ // - applies logit filters
+ // - computes logprobs and probs
+ // TODO: optimize
+-static void whisper_process_logits(
++static bool whisper_process_logits(
+               struct whisper_context & ctx,
+                struct whisper_state  & state,
+               struct whisper_decoder & decoder,
+     const struct whisper_full_params   params,
+-                               float   temperature) {
++                               float   temperature,
++                                 int   seek,
++                                 int   n_samples) {
+     const auto & vocab      = ctx.vocab;
+     const auto & tokens_cur = decoder.sequence.tokens;
+ 
+     const bool is_initial = tokens_cur.size() == 0;
+     const int  n_logits   = vocab.id_to_token.size();
+ 
+     WHISPER_ASSERT(n_logits == ctx.vocab.n_vocab);
++
++    // Experimental physical-input support for the fixed R4 timed-segment mode.
++    // Other flag modes retain their existing filters. Matching parallel workers
++    // can enter this path but are outside this experiment's acceptance.
++    const bool bound_pcm_support = n_samples > 0 &&
++        params.strategy == WHISPER_SAMPLING_GREEDY &&
++        params.offset_ms == 0 && params.duration_ms == 0 &&
++        params.no_context && !params.translate && !params.detect_language &&
++        !params.no_timestamps && !params.single_segment &&
++        !params.token_timestamps && !ctx.params.dtw_token_timestamps &&
++        !params.vad && params.max_tokens == 0 && params.max_len == 0 &&
++        params.n_grammar_rules == 0 &&
++        params.logits_filter_callback == nullptr &&
++        params.new_segment_callback == nullptr &&
++        params.encoder_begin_callback == nullptr &&
++        params.progress_callback == nullptr && params.abort_callback == nullptr;
+ 
+     // extract the logits for the last token
+     // we will be mutating, and therefore we don't want to use the ctx.logits buffer directly
+     auto & probs    = decoder.probs;
+@@ -6333,8 +6351,38 @@
+             const int tid0 = decoder.seek_delta/2;
+ 
+             for (int i = vocab.token_beg; i < vocab.token_beg + tid0; ++i) {
+                 logits[i] = -INFINITY;
++            }
++        }
++
++        if (bound_pcm_support) {
++            // seek is in 10-ms units; each timestamp step represents 20 ms.
++            // Use the actual call's PCM count, not mel padding or prior output.
++            const int64_t seek_samples = static_cast<int64_t>(seek) * 160;
++            if (seek_samples < 0 || seek_samples > static_cast<int64_t>(n_samples)) {
++                return false;
++            }
++            const int64_t last_timestamp = static_cast<int64_t>(vocab.token_beg) +
++                (static_cast<int64_t>(n_samples) - seek_samples) / 320;
++            for (int i = vocab.token_beg; i < n_logits; ++i) {
++                if (static_cast<int64_t>(i) > last_timestamp) {
++                    logits[i] = -INFINITY;
++                }
++            }
++
++            // Never feed an empty or invalid distribution to either sampler.
++            // Keep existing EOT/pairing masks; no token is unmasked or invented.
++            bool has_finite = false;
++            for (const float logit : logits) {
++                if (std::isfinite(logit)) {
++                    has_finite = true;
++                } else if (logit != -INFINITY) {
++                    return false;
++                }
++            }
++            if (!has_finite) {
++                return false;
+             }
+         }
+ 
+         // populate the logprobs array (log_softmax)
+@@ -6449,8 +6497,9 @@
+     //printf("probs[\" and\"] = %f\n", probs[vocab.token_to_id.at(" and")]);
+     //printf("probs[\" And\"] = %f\n", probs[vocab.token_to_id.at(" And")]);
+     //printf("probs[\" so\"]  = %f\n", probs[vocab.token_to_id.at(" so")]);
+ #endif
++    return true;
+ }
+ 
+ static bool whisper_sequence_tokens_equal(const whisper_sequence & a, const whisper_sequence & b) {
+     if (a.tokens.size() != b.tokens.size()) {
+@@ -7185,9 +7234,11 @@
+                     const int64_t t_start_sample_us = ggml_time_us();
+ 
+                     state->decoders[0].i_batch = prompt.size() - 1;
+ 
+-                    whisper_process_logits(*ctx, *state, state->decoders[0], params, t_cur);
++                    if (!whisper_process_logits(*ctx, *state, state->decoders[0], params, t_cur, seek, n_samples)) {
++                        return -10;
++                    }
+ 
+                     for (int j = 1; j < n_decoders_cur; ++j) {
+                         auto & decoder = state->decoders[j];
+ 
+@@ -7485,8 +7536,9 @@
+ 
+                     // TODO: avoid memory allocations, optimize, avoid threads?
+                     {
+                         std::atomic<int> j_cur(0);
++                        std::atomic<bool> support_failed(false);
+ 
+                         auto process = [&]() {
+                             while (true) {
+                                 const int j = j_cur.fetch_add(1);
+@@ -7500,9 +7552,11 @@
+                                 if (decoder.failed || decoder.completed) {
+                                     continue;
+                                 }
+ 
+-                                whisper_process_logits(*ctx, *state, decoder, params, t_cur);
++                                if (!whisper_process_logits(*ctx, *state, decoder, params, t_cur, seek, n_samples)) {
++                                    support_failed.store(true);
++                                }
+                             }
+                         };
+ 
+                         const int n_threads = std::min(params.n_threads, n_decoders_cur);
+@@ -7520,8 +7574,13 @@
+ 
+                             for (int t = 0; t < n_threads - 1; ++t) {
+                                 threads[t].join();
+                             }
++                        }
++                        // All workers have retired before refusing the request.
++                        // decoder.failed alone can still reach final-temperature output.
++                        if (support_failed.load()) {
++                            return -10;
+                         }
+                     }
+ 
+                     state->t_sample_us += ggml_time_us() - t_start_sample_us;

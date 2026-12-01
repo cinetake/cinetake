@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>Cinetake</title>
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="#8050ee"/>
+  <rect x="8" y="8" width="112" height="112" rx="22" fill="#181528"/>
+  <path d="M24 40 36 28H98L88 47H44V55L24 65Z" fill="#fffafd"/>
+  <path d="M31 77 51 67V81H94L104 101H45L31 88Z" fill="#dbc9ff"/>
+</svg>

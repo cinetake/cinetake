@@ -1,0 +1,1271 @@
+{
+  "version": 8,
+  "settings": {
+    "canvas": [
+      1920,
+      1080
+    ],
+    "frame_rate": {
+      "num": 30,
+      "den": 1
+    },
+    "sample_rate": 48000,
+    "background": [
+      0,
+      0,
+      0,
+      255
+    ]
+  },
+  "media": [],
+  "timeline": {
+    "tracks": [
+      {
+        "id": 44,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 43,
+            "start": 35280000000,
+            "duration": 2822400000,
+            "source": {
+              "Group": {
+                "timeline": {
+                  "tracks": [
+                    {
+                      "id": 1,
+                      "locked": false,
+                      "hidden": false,
+                      "muted": false,
+                      "magnetic": false,
+                      "clips": [
+                        {
+                          "id": 41,
+                          "start": 0,
+                          "duration": 2822400000,
+                          "source": {
+                            "Media": {
+                              "media": 7,
+                              "video_stream": 0,
+                              "audio_stream": null
+                            }
+                          },
+                          "source_in": 0,
+                          "source_len": 2822400000,
+                          "link": 40,
+                          "transform": {
+                            "position": {
+                              "value": [
+                                0.0,
+                                0.0
+                              ]
+                            },
+                            "scale": {
+                              "value": 1.0
+                            },
+                            "rotation": {
+                              "value": 0.0
+                            },
+                            "opacity": {
+                              "value": 1.0
+                            },
+                            "crop": [
+                              0.0,
+                              0.0,
+                              0.0,
+                              0.0
+                            ]
+                          },
+                          "audio": {
+                            "volume": {
+                              "value": 1.0
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": 2,
+                      "locked": false,
+                      "hidden": false,
+                      "muted": false,
+                      "magnetic": false,
+                      "clips": [
+                        {
+                          "id": 42,
+                          "start": 0,
+                          "duration": 2822400000,
+                          "source": {
+                            "Media": {
+                              "media": 7,
+                              "video_stream": null,
+                              "audio_stream": 1
+                            }
+                          },
+                          "source_in": 0,
+                          "source_len": 2822400000,
+                          "link": 40,
+                          "transform": {
+                            "position": {
+                              "value": [
+                                0.0,
+                                0.0
+                              ]
+                            },
+                            "scale": {
+                              "value": 1.0
+                            },
+                            "rotation": {
+                              "value": 0.0
+                            },
+                            "opacity": {
+                              "value": 1.0
+                            },
+                            "crop": [
+                              0.0,
+                              0.0,
+                              0.0,
+                              0.0
+                            ]
+                          },
+                          "audio": {
+                            "volume": {
+                              "value": 1.0
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "markers": [],
+                  "next_id": 0
+                }
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 1,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 11,
+            "start": 0,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 1,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 10,
+            "markers": [
+              {
+                "id": 1,
+                "source_time": 705600000,
+                "label": "Intro"
+              }
+            ],
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 21,
+            "start": 7056000000,
+            "duration": 1411200000,
+            "source": {
+              "Media": {
+                "media": 2,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 20,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 24,
+            "start": 8467200000,
+            "duration": 1411200000,
+            "source": {
+              "Media": {
+                "media": 2,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 1411200000,
+            "source_len": 2822400000,
+            "link": 20,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 26,
+            "start": 14112000000,
+            "duration": 2116800000,
+            "source": {
+              "Media": {
+                "media": 3,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 25,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 29,
+            "start": 21168000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 4,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 28,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 32,
+            "start": 28224000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 5,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 31,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 38,
+            "start": 42336000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 8,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 12,
+            "start": 0,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 1,
+                "video_stream": null,
+                "audio_stream": 1
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 10,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 22,
+            "start": 7056000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 2,
+                "video_stream": null,
+                "audio_stream": 1
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 20,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 27,
+            "start": 14112000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 3,
+                "video_stream": null,
+                "audio_stream": 1
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 25,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 33,
+            "start": 28224000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 5,
+                "video_stream": null,
+                "audio_stream": 1
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 31,
+            "edit_link": 37,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 39,
+            "start": 42336000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 8,
+                "video_stream": null,
+                "audio_stream": 1
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 13,
+            "start": 0,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 1,
+                "video_stream": null,
+                "audio_stream": 2
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 10,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 34,
+            "start": 28224000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 5,
+                "video_stream": null,
+                "audio_stream": 2
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 31,
+            "auto_sync_disabled": true,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 14,
+            "start": 0,
+            "duration": 2845920000,
+            "source": {
+              "Media": {
+                "media": 101,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2845920000,
+            "link": 10,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 23,
+            "start": 7056000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 102,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 20,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 35,
+            "start": 28224000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 105,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 31,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 15,
+            "start": 0,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 1,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 16,
+            "markers": [
+              {
+                "id": 1,
+                "source_time": 705600000,
+                "label": "Intro"
+              }
+            ],
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          },
+          {
+            "id": 36,
+            "start": 28224000000,
+            "duration": 2822400000,
+            "source": {
+              "Color": [
+                255,
+                255,
+                255,
+                255
+              ]
+            },
+            "source_in": 0,
+            "source_len": null,
+            "edit_link": 37,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 17,
+            "start": 0,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 1,
+                "video_stream": null,
+                "audio_stream": 1
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 16,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 18,
+            "start": 0,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 1,
+                "video_stream": null,
+                "audio_stream": 2
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 16,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "locked": false,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 19,
+            "start": 0,
+            "duration": 2845920000,
+            "source": {
+              "Media": {
+                "media": 101,
+                "video_stream": 0,
+                "audio_stream": null
+              }
+            },
+            "source_in": 0,
+            "source_len": 2845920000,
+            "link": 16,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "locked": true,
+        "hidden": false,
+        "muted": false,
+        "magnetic": false,
+        "clips": [
+          {
+            "id": 30,
+            "start": 21168000000,
+            "duration": 2822400000,
+            "source": {
+              "Media": {
+                "media": 4,
+                "video_stream": null,
+                "audio_stream": 1
+              }
+            },
+            "source_in": 0,
+            "source_len": 2822400000,
+            "link": 28,
+            "transform": {
+              "position": {
+                "value": [
+                  0.0,
+                  0.0
+                ]
+              },
+              "scale": {
+                "value": 1.0
+              },
+              "rotation": {
+                "value": 0.0
+              },
+              "opacity": {
+                "value": 1.0
+              },
+              "crop": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            "audio": {
+              "volume": {
+                "value": 1.0
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "markers": [],
+    "next_id": 44
+  },
+  "next_media_id": 0
+}

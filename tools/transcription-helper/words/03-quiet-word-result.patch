@@ -1,0 +1,239 @@
+--- a/main.cpp
++++ b/main.cpp
+@@ -8,7 +8,6 @@
+ #include <array>
+ #include <cmath>
+ #include <cstdint>
+-#include <cstdarg>
+ #include <cstdio>
+ #include <cstring>
+ #include <iostream>
+@@ -25,9 +24,10 @@
+ #endif
+ 
+ namespace {
+-constexpr uint32_t RATE = 16000, THREADS = 4, MAX_FRAMES = 600 * RATE;
++constexpr uint32_t RATE = 16000, THREADS = 4, MAX_FRAMES = 20 * RATE;
+ constexpr uint32_t MAX_SEGMENTS = 4096, MAX_TEXT = 1024 * 1024, MAX_ONE_TEXT = 65536;
+ constexpr uint32_t MAX_VAD_SPANS = 512;
++constexpr uint32_t MAX_TOKENS = 1024, MAX_NATIVE_TOKENS = 8192;
+ constexpr int64_t ISLAND_CONTEXT = 8000; // Fixed 500 ms per edge, before any measurement.
+ constexpr char MODEL_SHA[] = "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1";
+ constexpr char VAD_SHA[] = "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987";
+@@ -154,7 +154,8 @@
+ }
+ 
+ void copy_segments(whisper_context* ctx, const Island& island, Bytes& body,
+-                   uint32_t& segment_total, size_t& text_total) {
++                   uint32_t& segment_total, size_t& text_total, Bytes& tokens,
++                   uint32_t& token_total, uint32_t& native_total, size_t& token_text_total) {
+     const int count = whisper_full_n_segments(ctx);
+     require(count >= 0 && static_cast<uint32_t>(count) <= MAX_SEGMENTS - segment_total, "segment_limit");
+     for (int i = 0; i < count; ++i) {
+@@ -173,144 +174,39 @@
+         u32(body, static_cast<uint32_t>(len));
+         body.insert(body.end(), text, text + len);
+         text_total += len;
++        const int token_count = whisper_full_n_tokens(ctx, i);
++        require(token_count >= 0 && static_cast<uint32_t>(token_count) <= MAX_NATIVE_TOKENS - native_total,
++                "native_token_limit");
++        native_total += static_cast<uint32_t>(token_count);
++        const int vocabulary = whisper_n_vocab(ctx);
++        for (int token = 0; token < token_count; ++token) {
++            const int id = whisper_full_get_token_id(ctx, i, token);
++            require(id >= 0 && id < vocabulary, "invalid_token_id");
++            if (id >= whisper_token_eot(ctx)) continue; // DTW does not compute these fields.
++            require(token_total < MAX_TOKENS, "text_token_limit");
++            const char* bytes = whisper_full_get_token_text(ctx, i, token);
++            require(bytes != nullptr, "missing_token_text");
++            size_t bytes_len = 0;
++            while (bytes_len <= MAX_ONE_TEXT && bytes[bytes_len] != '\0') ++bytes_len;
++            require(bytes_len <= MAX_ONE_TEXT && bytes_len <= MAX_TEXT - token_text_total,
++                    "token_text_limit");
++            // Samplers initialize t_dtw=-1. DTW writes text tokens only, after
++            // segment creation. Never inspect the inactive heuristic t0/t1.
++            const auto data = whisper_full_get_token_data(ctx, i, token);
++            const int64_t point = data.t_dtw;
++            require(point == -1 || (point >= 0 && point <= std::numeric_limits<int64_t>::max() / 160),
++                    "invalid_token_time");
++            require(point == -1 || point * 160 < island.end - island.from, "token_time_outside_input");
++            u32(tokens, segment_total + static_cast<uint32_t>(i));
++            i64(tokens, island.from); i64(tokens, island.end);
++            u32(tokens, static_cast<uint32_t>(id)); i64(tokens, point);
++            u32(tokens, static_cast<uint32_t>(bytes_len));
++            tokens.insert(tokens.end(), bytes, bytes + bytes_len);
++            ++token_total; token_text_total += bytes_len;
++        }
+     }
+     segment_total += static_cast<uint32_t>(count);
+ }
+-// Bounded target-only observation. No observations authorize a result or repair
+-// native times. No allocation, exceptions, untrusted printf formats or stdout.
+-constexpr bool OBS_DTW = true;
+-constexpr const char* OBS_VARIANT = "dtw-supported-v1";
+-constexpr size_t OBS_BYTES = 1024 * 1024, OBS_RESERVE = 1024;
+-constexpr uint32_t OBS_SEGMENTS = 128, OBS_TOKENS = 1024;
+-constexpr size_t OBS_TOKEN_BYTES = 256;
+-
+-struct ObservedTime {
+-    char sample[32] = "null";
+-    const char* status = "overflow";
+-};
+-ObservedTime observed_time(int64_t cs, const Island& island) noexcept {
+-    ObservedTime out;
+-    if (cs < 0) {
+-        out.status = cs == -1 ? "unassigned_sentinel" : "negative_raw";
+-        return out; // an unassigned/negative field is not a source position
+-    }
+-    if (cs > std::numeric_limits<int64_t>::max() / 160) return out;
+-    const int64_t local = cs * 160;
+-    if (local > std::numeric_limits<int64_t>::max() - island.from) return out;
+-    const int64_t source = local + island.from; // addition of a nonnegative origin
+-    std::snprintf(out.sample, sizeof(out.sample), "%lld", static_cast<long long>(source));
+-    out.status = local <= island.end - island.from ? "inside_closed_input" : "outside_input";
+-    return out;
+-}
+-
+-class Observations {
+-    size_t accounted = 0;
+-    uint32_t islands_seen = 0, segments_examined = 0, tokens_examined = 0;
+-    bool limited = false, io_error = false, published_result = false;
+-
+-    void emit(const char* format, ...) noexcept {
+-        if (io_error) return;
+-        char line[2048];
+-        va_list args;
+-        va_start(args, format);
+-        const int n = std::vsnprintf(line, sizeof(line), format, args);
+-        va_end(args);
+-        if (n < 0 || static_cast<size_t>(n) >= sizeof(line)) { limited = true; return; }
+-        // Each fixed ASCII JSON line contains exactly one LF. Charge a possible
+-        // Windows text-mode CR as well; the captured-byte bound remains valid.
+-        const size_t cost = static_cast<size_t>(n) + 1;
+-        if (cost > OBS_BYTES - OBS_RESERVE - accounted) { limited = true; return; }
+-        accounted += cost;
+-        if (std::fwrite(line, 1, static_cast<size_t>(n), stderr) != static_cast<size_t>(n)) io_error = true;
+-    }
+-
+-    void token(whisper_context* ctx, const Island& island, uint32_t island_id,
+-               int segment_id, int token_id, int vocabulary) noexcept {
+-        ++tokens_examined;
+-        const int id = whisper_full_get_token_id(ctx, segment_id, token_id);
+-        if (id < 0 || id >= vocabulary) {
+-            emit("{\"schema\":\"ct-token-observation-v1\",\"kind\":\"token\",\"island\":%u,\"segment\":%d,\"token\":%d,\"id\":%d,\"status\":\"invalid_vocabulary_id\"}\n",
+-                 island_id, segment_id, token_id, id);
+-            return;
+-        }
+-        const char* text = whisper_full_get_token_text(ctx, segment_id, token_id);
+-        char bytes[OBS_TOKEN_BYTES * 2 + 1]{};
+-        size_t length = 0;
+-        if (text != nullptr) {
+-            constexpr char digits[] = "0123456789abcdef";
+-            while (length < OBS_TOKEN_BYTES && text[length] != '\0') {
+-                const auto c = static_cast<unsigned char>(text[length]);
+-                bytes[length * 2] = digits[c >> 4];
+-                bytes[length * 2 + 1] = digits[c & 15];
+-                ++length;
+-            }
+-        }
+-        const char* text_status = text == nullptr ? "missing" :
+-            (text[length] == '\0' ? "complete_c_string" : "prefix_256_bytes");
+-        if (text == nullptr || text[length] != '\0') limited = true;
+-        // Both pinned sampler paths initialize ALL fields, including time
+-        // sentinels. Inactive timing members are never inspected below.
+-        const auto data = whisper_full_get_token_data(ctx, segment_id, token_id);
+-        const bool is_text = id < whisper_token_eot(ctx);
+-        // The DTW call is conditional on context DTW + newly stored segments,
+-        // independently of full_params.token_timestamps. It assigns text only.
+-        // t0/t1 are inactive and are deliberately never inspected in this build.
+-        if (!is_text) {
+-            emit("{\"schema\":\"ct-token-observation-v1\",\"kind\":\"token\",\"island\":%u,\"segment\":%d,\"token\":%d,\"id\":%d,\"tid\":%d,\"text_token\":false,\"token_bytes_hex\":\"%s\",\"text_status\":\"%s\",\"t0_t1_status\":\"not_computed_not_read\",\"t_dtw_status\":\"nontext_not_computed_not_read\"}\n",
+-                 island_id, segment_id, token_id, id, data.tid, bytes, text_status);
+-            return;
+-        }
+-        const auto point = observed_time(data.t_dtw, island);
+-        emit("{\"schema\":\"ct-token-observation-v1\",\"kind\":\"token\",\"island\":%u,\"segment\":%d,\"token\":%d,\"id\":%d,\"tid\":%d,\"text_token\":true,\"token_bytes_hex\":\"%s\",\"text_status\":\"%s\",\"producer\":\"dtw_text_attempted\",\"raw_t_dtw_cs\":%lld,\"source_point_sample\":%s,\"point_status\":\"%s\",\"t0_t1_status\":\"not_computed_not_read\",\"point_is_word_or_end\":false}\n",
+-             island_id, segment_id, token_id, id, data.tid, bytes, text_status,
+-             static_cast<long long>(data.t_dtw), point.sample, point.status);
+-    }
+-public:
+-    Observations(uint32_t frames, size_t islands) noexcept {
+-        emit("{\"schema\":\"ct-token-observation-v1\",\"kind\":\"start\",\"variant\":\"%s\",\"request_frames\":%u,\"islands\":%zu,\"rate\":16000,\"raw_unit\":\"centiseconds\",\"source_sample_origin\":\"request_relative\",\"token_timestamps\":%s,\"dtw\":%s,\"support_mask_active\":true,\"max_segments\":128,\"max_tokens\":1024,\"max_token_bytes\":256,\"own_stderr_cap\":1048576}\n",
+-             OBS_VARIANT, frames, islands, OBS_DTW ? "false" : "true", OBS_DTW ? "true" : "false");
+-    }
+-    void observe(whisper_context* ctx, const Island& island) noexcept {
+-        const uint32_t island_id = islands_seen++;
+-        const int count = whisper_full_n_segments(ctx);
+-        emit("{\"schema\":\"ct-token-observation-v1\",\"kind\":\"island\",\"island\":%u,\"from_sample\":%lld,\"end_sample\":%lld,\"segment_count\":%d,\"status\":\"full_returned_zero\"}\n",
+-             island_id, static_cast<long long>(island.from), static_cast<long long>(island.end), count);
+-        // Public accessors index vectors without checking. Never call one unless
+-        // the actual successful call's counts prove the requested index exists.
+-        if (count < 0 || count > static_cast<int>(MAX_SEGMENTS)) { limited = true; return; }
+-        const int vocabulary = whisper_n_vocab(ctx);
+-        if (vocabulary <= 0) { limited = true; return; }
+-        for (int s = 0; s < count; ++s) {
+-            if (segments_examined >= OBS_SEGMENTS) { limited = true; break; }
+-            ++segments_examined;
+-            const int64_t t0 = whisper_full_get_segment_t0(ctx, s);
+-            const int64_t t1 = whisper_full_get_segment_t1(ctx, s);
+-            const auto from = observed_time(t0, island), end = observed_time(t1, island);
+-            const int tokens = whisper_full_n_tokens(ctx, s);
+-            emit("{\"schema\":\"ct-token-observation-v1\",\"kind\":\"segment\",\"island\":%u,\"segment\":%d,\"raw_t0_cs\":%lld,\"raw_t1_cs\":%lld,\"source_t0_sample\":%s,\"source_t1_sample\":%s,\"t0_status\":\"%s\",\"t1_status\":\"%s\",\"order\":\"%s\",\"token_count\":%d}\n",
+-                 island_id, s, static_cast<long long>(t0), static_cast<long long>(t1), from.sample, end.sample,
+-                 from.status, end.status, t0 < t1 ? "positive" : (t0 == t1 ? "point" : "reversed"), tokens);
+-            if (tokens < 0) { limited = true; continue; }
+-            for (int t = 0; t < tokens; ++t) {
+-                if (tokens_examined >= OBS_TOKENS) { limited = true; break; }
+-                token(ctx, island, island_id, s, t, vocabulary);
+-            }
+-        }
+-    }
+-    void published() noexcept { published_result = true; }
+-    ~Observations() noexcept {
+-        char line[OBS_RESERVE - 1];
+-        const int n = std::snprintf(line, sizeof(line),
+-            "{\"schema\":\"ct-token-observation-v1\",\"kind\":\"summary\",\"islands_observed\":%u,\"segments_examined\":%u,\"tokens_examined\":%u,\"limited\":%s,\"prior_io_error\":%s,\"result_published\":%s,\"prior_captured_bytes_upper_bound\":%zu}\n",
+-            islands_seen, segments_examined, tokens_examined, limited ? "true" : "false",
+-            io_error ? "true" : "false", published_result ? "true" : "false", accounted);
+-        if (n > 0 && static_cast<size_t>(n) < sizeof(line)) {
+-            (void)std::fwrite(line, 1, static_cast<size_t>(n), stderr);
+-        }
+-        (void)std::fflush(stderr);
+-    }
+-};
+-
+ void quiet_log(ggml_log_level, const char*, void*) {}
+ 
+ int run(int argc, char** argv) {
+@@ -376,23 +272,23 @@
+     // The pinned native default is true; never carry a previous island's text
+     // into the next island as a decoder prompt. Other native defaults stay exact.
+     require(params.no_context, "invalid_job_options");
+-    Bytes body;
+-    uint32_t segment_total = 0;
+-    size_t text_total = 0;
+-    Observations observations(n, islands.size());
++    Bytes body, tokens;
++    uint32_t segment_total = 0, token_total = 0, native_total = 0;
++    size_t text_total = 0, token_text_total = 0;
+     for (const auto& island : islands) {
+         require(whisper_full(ctx.get(), params, pcm.data() + static_cast<size_t>(island.from),
+                              static_cast<int>(island.end - island.from)) == 0, "recognition_failed");
+-        observations.observe(ctx.get(), island);
+-        copy_segments(ctx.get(), island, body, segment_total, text_total);
++        copy_segments(ctx.get(), island, body, segment_total, text_total,
++                      tokens, token_total, native_total, token_text_total);
+     }
+     // Zero VAD means zero ASR calls. No successful response or partial segment
+     // frame is published until every nonempty island and aggregate cap passes.
+-    Bytes result; append(result, "CTP4RES1"); result.insert(result.end(), nonce.begin(), nonce.end());
++    Bytes result; append(result, "CTP4WRD1"); result.insert(result.end(), nonce.begin(), nonce.end());
+     u32(result, segment_total);
+     result.insert(result.end(), body.begin(), body.end());
++    u32(result, token_total);
++    result.insert(result.end(), tokens.begin(), tokens.end());
+     frame(2, result);
+-    observations.published();
+     return 0;
+ }
+ } // namespace

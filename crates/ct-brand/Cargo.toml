@@ -1,0 +1,11 @@
+[package]
+name = "ct-brand"
+description = "Product identity (name, ids, file extensions) in one place"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]

@@ -1,0 +1,16 @@
+{
+  "schema": "cinetake-word-private-package-v1",
+  "private_package_authorized": true,
+  "application_acceptance": true,
+  "scope": "private-portable-only-not-public-distribution",
+  "helper": {
+    "bytes": 1703424,
+    "sha256": "d9d70336076836c5d7b2911c141f6aea248e05505bc982d75787bbe2253fa6ca",
+    "build_id": "2d61275ce3d5b32bb06a1f24059901abc924ca2cb67b2e3d25acbc15b1bfb5a3"
+  },
+  "acceptance_receipt": {
+    "path": "target/phase13-e22-word-live/native-app-r2/summary.json",
+    "sha256": "87885ea5ae40eb1b1512593ccd5c14513b395741679208d5075cebbd8df00d85"
+  },
+  "decision": "Root technical lead: private local portable only after bounded actual app acceptance; models excluded; no public distribution approval"
+}

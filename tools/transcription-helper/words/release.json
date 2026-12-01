@@ -1,0 +1,34 @@
+{
+  "schema": "cinetake-word-points-release-v1",
+  "status": "QUALIFIED_BOUNDED_ESTIMATED_WORD_NAVIGATION",
+  "executable": {
+    "name": "ct-speech-words.exe",
+    "bytes": 1703424,
+    "sha256": "d9d70336076836c5d7b2911c141f6aea248e05505bc982d75787bbe2253fa6ca"
+  },
+  "build_id": "2d61275ce3d5b32bb06a1f24059901abc924ca2cb67b2e3d25acbc15b1bfb5a3",
+  "model": {
+    "bytes": 874188075,
+    "sha256": "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1"
+  },
+  "vad": {
+    "bytes": 885098,
+    "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"
+  },
+  "source_files": {
+    "main.cpp": "3aaebbb95c680a8c4a59352e0728edd5670457005630c128416c23d40f7a9ec7",
+    "CMakeLists.txt": "0edbf96fb5b69141b1d450082b8b6a7a2fc38e4b65917211beef6ea68a0237e4",
+    "whisper.cpp": "2f29db40f5692a109bee4f04f3a64b06d45f056a542a7564341f272eca2026f9",
+    "01-decode-time-pcm-support.patch": "3835468c7d9999a3f8896342791add4ec7436a5b1a8c98498fd517bf44002396",
+    "02-dtw-support-domain.patch": "52b537a6e145bee62195e3f1bbb0aa13eb9c2118e710ddbccca4c5683b5b774f",
+    "03-quiet-word-result.patch": "54a2671598da0f374fdc3a5ea4d4d76a03b34815ac0b7717a25fb7bddb051650",
+    "stock-tree-manifest.json": "6eb6fec708d21232bd140326b09932bd2a8f228efe91497fda656e624dd9e19b"
+  },
+  "qualification": {
+    "actual_app_case": "Generate/Cancel/restart/Save/Undo/Redo/reopen/Verify/word seek/ctpack",
+    "native_app_receipt": "target/phase13-e22-word-live/native-app-r2/summary.json",
+    "timing_claim": "estimated navigation moments only; no word ends or cut accuracy",
+    "models_bundled": false,
+    "public_distribution_approved": false
+  }
+}

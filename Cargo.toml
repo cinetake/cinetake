@@ -1,0 +1,92 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["vendor/wgpu-hal", "vendor/cpal"]
+
+[patch.crates-io]
+# Preserve DX12 validation while ordering native descriptor-heap creation/release.
+# The audited local patch and its scope are documented in vendor/wgpu-hal/PATCHES.md.
+wgpu-hal = { path = "vendor/wgpu-hal" }
+# Honor WASAPI silent capture packets; see vendor/cpal/PATCHES.md.
+cpal = { path = "vendor/cpal" }
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.90"
+authors = ["Cinetake contributors"]
+publish = false
+
+[workspace.dependencies]
+# Internal crates
+ct-brand = { path = "crates/ct-brand" }
+ct-i18n = { path = "crates/ct-i18n" }
+ct-model = { path = "crates/ct-model" }
+ct-media = { path = "crates/ct-media" }
+ct-audio = { path = "crates/ct-audio" }
+ct-engine = { path = "crates/ct-engine" }
+ct-render = { path = "crates/ct-render" }
+ct-capture = { path = "crates/ct-capture" }
+ct-draw = { path = "crates/ct-draw" }
+
+# UI
+eframe = { version = "0.36.2", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "x11", "wayland"] }
+egui = "0.36.2"
+egui_extras = "0.36.2"
+egui-phosphor = "0.14.0"
+egui_kittest = { version = "0.36.2", features = ["wgpu"] }
+
+# i18n
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+unic-langid = { version = "0.9", features = ["macros"] }
+sys-locale = "0.3"
+
+# Rendering (same wgpu version as egui-wgpu)
+wgpu = "30"
+pollster = "1"
+bytemuck = { version = "1", features = ["derive"] }
+
+# Annotation drawing
+tiny-skia = "0.12"
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+
+# Media
+ffmpeg-next = "9.0"
+cpal = "0.18"
+rtrb = "0.4"
+
+# Audio processing
+nnnoiseless = { version = "0.5.2", default-features = false }
+ebur128 = "0.1.11"
+rustfft = "6.4.1"
+
+# Capture and data formats
+base64 = "0.23"
+global-hotkey = "0.9"
+
+# General
+anyhow = "1"
+thiserror = "2"
+log = "0.4"
+env_logger = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+directories = "6"
+rfd = "0.17"
+parking_lot = "0.12"
+crossbeam-channel = "0.5"
+
+[profile.dev]
+opt-level = 1
+
+# Dependencies (FFmpeg bindings, wgpu, image codecs) are optimized even in dev builds
+# so that playback is usable while developing.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"

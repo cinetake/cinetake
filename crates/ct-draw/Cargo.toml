@@ -1,0 +1,22 @@
+[package]
+name = "ct-draw"
+description = "CPU drawing of annotations (shapes, arrows, text) and device frames into RGBA images"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+ct-model.workspace = true
+tiny-skia.workspace = true
+cosmic-text.workspace = true
+# Already used by cosmic-text; inspect the exact loaded font sources for render reuse.
+fontdb = { version = "=0.23.0", default-features = false }
+log.workspace = true
+parking_lot.workspace = true
+quick-xml = "=0.41.0"
+roxmltree = "=0.21.2"
+serde_json = { workspace = true, features = ["raw_value"] }
+svgtypes = "=0.16.2"

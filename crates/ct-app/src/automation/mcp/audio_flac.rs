@@ -1,0 +1,9 @@
+//! The host chooses the fixed profile; the wire command stays opaque-grant only.
+use serde_json::{Value, json};
+pub(super) fn describe(tool: &mut Value) {
+    let command = &mut tool["inputSchema"]["properties"]["command"];
+    let old = command["description"].as_str().expect("command help");
+    command["description"] = json!(format!(
+        "{old} Grants.export_profile also admits audio_flac, selected ONLY by the visible app's exact new .flac destination approval. export_start still accepts ONLY opaque grant, never path/profile/format/range/selection/codec/sample-rate/options. Fixed profile: entire current ROOT from0 through its checked end, original-media shared OfflineMixer, ordinary native FLAC encoder at48000Hz stereo, no video/GPU or playback/recording device. The existing shared encoder selects its ordinary supported sample format (currently packed signed16); this API adds no bit-depth control. Emitted frames=floor(rootEndTicks*48000/TPS), independent of video FPS, with at least1 whole sample. Conservative admission requires ceil(rootEndTicks*48000/TPS)<=68719476735, the36-bit STREAMINFO count; no unknown-length mode, RIFF byte bound or unrelated P4/E20 duration cap. Silent positive visual timelines remain allowed, without audio-detection/readiness promise. Same one-use destination pins/source-alias checks/no-clobber staging/rollback, immutable root capture, owner/ref/Busy/live/pending/keyboard/human-work guards, exact retry and owned ExportRun/status/cancel/joined retirement apply. Status completed_frames/total_frames, when available, count shared4096-sample audio blocks including a final short block, not video or individual sample frames. Cooperative cancellation retains worker/destination until joined. Export does not edit Project/settings/history/selection/focus/playhead/range."
+    ));
+}

@@ -1,0 +1,228 @@
+{
+  "format": "scene-package",
+  "version": "1.0",
+  "requiredFeatures": [],
+  "optionalFeatures": [],
+  "kind": "takes",
+  "id": "pkg_takes",
+  "createdAt": "2026-11-05T10:12:00+01:00",
+  "generator": {
+    "name": "scene-package-spec fixture builder",
+    "version": "0.4.0"
+  },
+  "basedOn": {
+    "packageId": "pkg_shotlist",
+    "projectRef": "prj_example",
+    "revision": "21"
+  },
+  "files": [
+    {
+      "path": "takes/shot_1-take1.mp4",
+      "bytes": 23943,
+      "sha256": "58ae4bb457a33bd32f0da371eb582fdbe9e7e56fd452ccb3f2f10f9d2e808173"
+    },
+    {
+      "path": "takes/shot_1-take2.mp4",
+      "bytes": 58381,
+      "sha256": "7779dd7b5538d20a1b6686dac2f5f43e00e69b72f10a054877988d056c450e5a"
+    },
+    {
+      "path": "takes/shot_2-take1-camera.mp4",
+      "bytes": 39959,
+      "sha256": "c6edfa9b7975c606ef786e11a9abc8df8022ac0fbaef47287017272f623617f4"
+    },
+    {
+      "path": "takes/shot_2-take1.mp4",
+      "bytes": 17734,
+      "sha256": "e51b2200667bb44bb5657dac41265d75c94d4dc2de80530353f7284d3fc39597"
+    }
+  ],
+  "media": [
+    {
+      "id": "vid_a1",
+      "kind": "video",
+      "path": "takes/shot_1-take1.mp4",
+      "width": 160,
+      "height": 90,
+      "duration": 1411200000,
+      "frameRate": {
+        "num": 30,
+        "den": 1
+      },
+      "audioStreams": [
+        {
+          "sampleRate": 48000,
+          "channels": 1
+        }
+      ],
+      "provenance": {
+        "status": "unknown",
+        "reasons": []
+      },
+      "rights": {
+        "redistributable": true,
+        "license": "user-owned",
+        "source": "own screen recording"
+      }
+    },
+    {
+      "id": "vid_a2",
+      "kind": "video",
+      "path": "takes/shot_1-take2.mp4",
+      "width": 160,
+      "height": 90,
+      "duration": 1411200000,
+      "frameRate": {
+        "num": 30,
+        "den": 1
+      },
+      "audioStreams": [
+        {
+          "sampleRate": 48000,
+          "channels": 1
+        }
+      ],
+      "provenance": {
+        "status": "unknown",
+        "reasons": []
+      },
+      "rights": {
+        "redistributable": true,
+        "license": "user-owned",
+        "source": "own screen recording"
+      }
+    },
+    {
+      "id": "vid_b1",
+      "kind": "video",
+      "path": "takes/shot_2-take1.mp4",
+      "width": 160,
+      "height": 90,
+      "duration": 1411200000,
+      "frameRate": {
+        "num": 30,
+        "den": 1
+      },
+      "audioStreams": [
+        {
+          "sampleRate": 48000,
+          "channels": 1
+        }
+      ],
+      "provenance": {
+        "status": "unknown",
+        "reasons": []
+      },
+      "rights": {
+        "redistributable": true,
+        "license": "user-owned",
+        "source": "own screen recording"
+      }
+    },
+    {
+      "id": "vid_b1_cam",
+      "kind": "video",
+      "path": "takes/shot_2-take1-camera.mp4",
+      "width": 96,
+      "height": 96,
+      "duration": 1411200000,
+      "frameRate": {
+        "num": 30,
+        "den": 1
+      },
+      "audioStreams": [],
+      "provenance": {
+        "status": "unknown",
+        "reasons": []
+      },
+      "rights": {
+        "redistributable": true,
+        "license": "user-owned",
+        "source": "own screen recording"
+      }
+    }
+  ],
+  "takes": [
+    {
+      "id": "take_a1",
+      "version": 1,
+      "contentHash": "37aefacfeba6ca357cfc7e2178bdd186c836b2f0a5dd45437bdb08d910df4210",
+      "shotId": "shot_1",
+      "shotRevision": "r3",
+      "take": 1,
+      "mediaId": "vid_a1"
+    },
+    {
+      "id": "take_a2",
+      "version": 2,
+      "contentHash": "0b6b9d426002c52fb9263d4b7632326e597372d719cb9ab7b409eda11d9e6b21",
+      "shotId": "shot_1",
+      "shotRevision": "r3",
+      "take": 2,
+      "mediaId": "vid_a2",
+      "preferred": true,
+      "recordedAt": "2026-11-05T14:02:11+01:00"
+    },
+    {
+      "id": "take_b1",
+      "version": 1,
+      "contentHash": "1b31ab1e785b45981aedf80c2199fc184ce9fd029f4ea3ec3d6d00b5f8fd39e9",
+      "shotId": "shot_2",
+      "shotRevision": "r0",
+      "take": 1,
+      "mediaId": "vid_b1",
+      "webcam": {
+        "mediaId": "vid_b1_cam",
+        "offset": 0
+      },
+      "preferred": true,
+      "transcript": {
+        "id": "trn_b1",
+        "revision": "1",
+        "mediaId": "vid_b1",
+        "audioStream": 0,
+        "language": "de-DE",
+        "wordTimingSource": "recognition",
+        "generator": {
+          "name": "Example Recognizer",
+          "version": "1.0",
+          "model": "example-small"
+        },
+        "cues": [
+          {
+            "start": 70560000,
+            "end": 1340640000,
+            "text": "Jetzt speichern.",
+            "words": [
+              {
+                "bytes": [
+                  0,
+                  5
+                ],
+                "start": 70560000,
+                "end": 564480000,
+                "confidence": 0.92
+              },
+              {
+                "bytes": [
+                  6,
+                  15
+                ],
+                "start": 635040000,
+                "end": 1270080000,
+                "confidence": 0.81
+              },
+              {
+                "bytes": [
+                  15,
+                  16
+                ],
+                "at": 1270080000
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

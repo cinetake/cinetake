@@ -1,0 +1,140 @@
+name: Release
+
+# Builds the Windows x64 package and installer for a version tag (v<semver>) and
+# attaches them, with SHA256SUMS.txt and the source archive, to a draft release.
+# Fixed build inputs (FFmpeg SDK, verified speech helpers) come from the
+# "build-inputs" release of this repository and are checked against pinned hashes;
+# the application additionally admits the helpers only by their pinned identity.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to rebuild (draft release only)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  FFMPEG_ZIP: ffmpeg-8.1-gpl-shared.zip
+  FFMPEG_ZIP_SHA256: 0954955fe5fbcc1311b19efbeb84768d86bb40af5e8e6e0f27de5fc2ac80ea2c
+  FFMPEG_FOLDER: ffmpeg-n8.1-latest-win64-gpl-shared-8.1
+  SPEECH_SHA256: 976dcbbebb846345290b874c2f191e306322e66c4298c0e78c4b6b370ff12ad8
+  SPEECH_TURBO_SHA256: d2ec401aa10185ae065558c0d9c405b754d8b4d7705d65c1d2fb432e52534439
+  SPEECH_WORDS_SHA256: d9d70336076836c5d7b2911c141f6aea248e05505bc982d75787bbe2253fa6ca
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - name: Resolve tag and version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?)$') { throw "Not a version tag: $tag" }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+          "prerelease=$([bool]$Matches[2])".ToLowerInvariant() >> $env:GITHUB_OUTPUT
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.version.outputs.tag }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Fetch and verify build inputs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $inputs = Join-Path $env:RUNNER_TEMP 'build-inputs'
+          gh release download build-inputs --repo '${{ github.repository }}' --dir $inputs
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the build inputs.' }
+          $expected = @{
+            $env:FFMPEG_ZIP = $env:FFMPEG_ZIP_SHA256
+            'ct-speech.exe' = $env:SPEECH_SHA256
+            'ct-speech-turbo.exe' = $env:SPEECH_TURBO_SHA256
+            'ct-speech-words.exe' = $env:SPEECH_WORDS_SHA256
+          }
+          foreach ($name in $expected.Keys) {
+            $actual = (Get-FileHash (Join-Path $inputs $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne $expected[$name]) { throw "$name has SHA-256 $actual, expected $($expected[$name])." }
+          }
+          New-Item -ItemType Directory -Force .deps | Out-Null
+          Expand-Archive (Join-Path $inputs $env:FFMPEG_ZIP) -DestinationPath .deps
+          "FFMPEG_DIR=$PWD\.deps\$env:FFMPEG_FOLDER" >> $env:GITHUB_ENV
+          "$PWD\.deps\$env:FFMPEG_FOLDER\bin" >> $env:GITHUB_PATH
+          "BUILD_INPUTS=$inputs" >> $env:GITHUB_ENV
+
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed.' }
+          }
+
+      - name: Build the portable package
+        shell: pwsh
+        run: |
+          ./tools/package.ps1 -Version '${{ steps.version.outputs.version }}' `
+            -SpeechHelper "$env:BUILD_INPUTS\ct-speech.exe" `
+            -SpeechTurboHelper "$env:BUILD_INPUTS\ct-speech-turbo.exe" `
+            -SpeechWordsHelper "$env:BUILD_INPUTS\ct-speech-words.exe"
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./tools/installer.ps1 -Version '${{ steps.version.outputs.version }}'
+
+      - name: Check the installer and the package
+        shell: pwsh
+        run: |
+          ./tools/tests/installer.ps1 -Version '${{ steps.version.outputs.version }}'
+          ./tools/tests/package_version.ps1
+
+      - name: Source archive and checksums
+        id: files
+        shell: pwsh
+        run: |
+          $name = "Cinetake-${{ steps.version.outputs.version }}"
+          git archive --format=zip --prefix "$name-source/" -o "dist/$name-source.zip" HEAD
+          $files = @("dist/$name-windows-x64-setup.exe", "dist/$name-windows-x64.zip", "dist/$name-source.zip")
+          $lines = foreach ($file in $files) {
+            '{0}  {1}' -f (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path $file -Leaf)
+          }
+          $lines | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          $lines
+          "list=$(($files + 'dist/SHA256SUMS.txt') -join ' ')" >> $env:GITHUB_OUTPUT
+
+      - name: Keep the unsigned artifacts (input for code signing)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinetake-${{ steps.version.outputs.version }}-windows-x64
+          path: |
+            dist/*-setup.exe
+            dist/*-windows-x64.zip
+            dist/*-source.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = @"
+          Windows x64 build of Cinetake ${{ steps.version.outputs.version }}.
+
+          These files are not code-signed yet. Check them against SHA256SUMS.txt before running them; Windows SmartScreen may ask you to confirm ("More info", "Run anyway"). See docs/code-signing-policy.md.
+
+          The FFmpeg libraries are unmodified BtbN builds; FFmpeg-SOURCE.txt in the package names the exact source.
+          "@
+          $extra = @()
+          if ('${{ steps.version.outputs.prerelease }}' -eq 'true') { $extra += '--prerelease' }
+          gh release create '${{ steps.version.outputs.tag }}' ${{ steps.files.outputs.list }} --draft --verify-tag `
+            --title 'Cinetake ${{ steps.version.outputs.version }}' --notes $notes @extra
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release.' }

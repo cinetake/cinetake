@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.ttc binary
+# A pinned unified diff has required space-only context lines; keep its bytes.
+tools/transcription-helper/turbo/01-decode-time-pcm-support.patch whitespace=-blank-at-eol
+tools/transcription-helper/words/01-decode-time-pcm-support.patch whitespace=-blank-at-eol
+tools/transcription-helper/words/02-dtw-support-domain.patch whitespace=-blank-at-eol
+tools/transcription-helper/words/03-quiet-word-result.patch whitespace=-blank-at-eol
+*.mp4 binary
+*.m4a binary
+# SCORM 1.2 schema files are shipped byte for byte as obtained; keep their CRLF bytes.
+crates/ct-app/src/html_export/scorm12_schemas/*.xsd -text
+*.ico binary

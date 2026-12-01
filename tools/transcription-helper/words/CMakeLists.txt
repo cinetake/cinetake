@@ -1,0 +1,46 @@
+cmake_minimum_required(VERSION 3.24)
+project(ct_speech LANGUAGES C CXX)
+
+# Supply the audited, unpatched, local stock source explicitly.
+# This recipe never fetches, installs, discovers a model or modifies that source.
+set(CT_WHISPER_SOURCE "" CACHE PATH "Exact local pinned whisper.cpp source")
+set(CT_SPEECH_BUILD_ID "" CACHE STRING "64 lowercase hex release recipe identity")
+if(NOT EXISTS "${CT_WHISPER_SOURCE}/include/whisper.h")
+  message(FATAL_ERROR "CT_WHISPER_SOURCE must name the audited local source")
+endif()
+string(LENGTH "${CT_SPEECH_BUILD_ID}" CT_ID_LENGTH)
+if(NOT CT_ID_LENGTH EQUAL 64 OR NOT CT_SPEECH_BUILD_ID MATCHES "^[0-9a-f]+$")
+  message(FATAL_ERROR "Explicit 32-byte build identity required")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+set(WHISPER_CURL OFF CACHE BOOL "" FORCE)
+set(WHISPER_COREML OFF CACHE BOOL "" FORCE)
+set(WHISPER_OPENVINO OFF CACHE BOOL "" FORCE)
+set(GGML_CPU ON CACHE BOOL "" FORCE)
+foreach(flag NATIVE OPENMP BACKEND_DL CPU_ALL_VARIANTS BLAS CUDA METAL VULKAN
+    RPC SYCL CANN MUSA HIP OPENCL CPU_HBM CPU_KLEIDIAI CPU_REPACK
+    SSE42 AVX AVX2 AVX_VNNI AVX512 AVX512_VBMI AVX512_VNNI AVX512_BF16
+    BMI2 FMA F16C AMX_TILE AMX_INT8 AMX_BF16)
+  set(GGML_${flag} OFF CACHE BOOL "" FORCE)
+endforeach()
+add_subdirectory("${CT_WHISPER_SOURCE}" "${CMAKE_BINARY_DIR}/whisper" EXCLUDE_FROM_ALL)
+
+add_executable(ct-speech-words main.cpp)
+target_link_libraries(ct-speech-words PRIVATE whisper)
+target_compile_definitions(ct-speech-words PRIVATE CT_SPEECH_BUILD_ID="${CT_SPEECH_BUILD_ID}")
+if(WIN32)
+  target_compile_definitions(ct-speech-words PRIVATE NOMINMAX)
+  target_link_libraries(ct-speech-words PRIVATE shell32)
+endif()
+if(MSVC)
+  target_compile_options(ct-speech-words PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(ct-speech-words PRIVATE -Wall -Wextra -Wpedantic)
+endif()

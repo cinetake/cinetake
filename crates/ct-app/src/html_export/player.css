@@ -1,0 +1,14 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; padding: clamp(1rem, 3vw, 2rem); }
+main { max-width: 72rem; margin: auto; }
+h1, h2, button, .usage { overflow-wrap: anywhere; }
+video { display: block; width: 100%; max-height: 75vh; background: #000; }
+ol { padding-left: 2rem; }
+li { margin-block: .45rem; }
+button { font: inherit; text-align: start; max-width: 100%; padding: .65rem 1rem; cursor: pointer; }
+button:focus-visible { outline: .2rem solid currentColor; outline-offset: .2rem; }
+button[aria-current="true"] { font-weight: 700; border-width: .2rem; }
+.usage { line-height: 1.5; }
+
+#captions-toggle { margin-block: .75rem; }
+#captions-toggle[aria-pressed="true"] { font-weight: 700; }

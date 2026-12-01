@@ -1,0 +1,325 @@
+{
+  "description": "A1 acceptance data: what a reader of profile project-cut-1 creates from examples/packages/project-cut.scenepkg (docs/a1-acceptance.md). Times are flicks, gains are decibels as the package states them. Produced by tools/lib/a1-reference.mjs and kept as a literal copy.",
+  "package": "packages/project-cut.scenepkg",
+  "manifest": "manifests/valid/project-cut.json",
+  "profile": "project-cut-1",
+  "import": {
+    "canvas": {
+      "width": 160,
+      "height": 90,
+      "frameRate": {
+        "num": 30,
+        "den": 1
+      },
+      "sampleRate": 48000,
+      "background": "#000000"
+    },
+    "media": [
+      {
+        "id": "vid_scene_1",
+        "kind": "video",
+        "path": "media/scene-1.mp4",
+        "provenance": {
+          "status": "synthetic",
+          "reasons": [
+            "ai-image"
+          ],
+          "assertedBy": {
+            "kind": "generator",
+            "name": "Example Generator"
+          }
+        }
+      },
+      {
+        "id": "vid_scene_2",
+        "kind": "video",
+        "path": "media/scene-2.mp4",
+        "provenance": {
+          "status": "unknown",
+          "reasons": []
+        }
+      },
+      {
+        "id": "vid_scene_3",
+        "kind": "video",
+        "path": "media/scene-3.mp4",
+        "provenance": {
+          "status": "unknown",
+          "reasons": []
+        }
+      },
+      {
+        "id": "aud_n1",
+        "kind": "audio",
+        "path": "media/narration-1.wav",
+        "provenance": {
+          "status": "synthetic",
+          "reasons": [
+            "ai-voice"
+          ],
+          "assertedBy": {
+            "kind": "generator",
+            "name": "Example Generator"
+          }
+        }
+      },
+      {
+        "id": "aud_n2",
+        "kind": "audio",
+        "path": "media/narration-2.wav",
+        "provenance": {
+          "status": "synthetic",
+          "reasons": [
+            "ai-voice"
+          ],
+          "assertedBy": {
+            "kind": "generator",
+            "name": "Example Generator"
+          }
+        }
+      },
+      {
+        "id": "aud_music",
+        "kind": "audio",
+        "path": "media/music.wav",
+        "provenance": {
+          "status": "unknown",
+          "reasons": []
+        }
+      },
+      {
+        "id": "aud_fx",
+        "kind": "audio",
+        "path": "media/sound-1.wav",
+        "provenance": {
+          "status": "unknown",
+          "reasons": []
+        }
+      }
+    ],
+    "pictureHidden": false,
+    "picture": [
+      {
+        "itemId": "s1",
+        "mediaId": "vid_scene_1",
+        "start": 0,
+        "duration": 1411200000,
+        "sourceIn": 0
+      },
+      {
+        "itemId": "s2",
+        "mediaId": "vid_scene_2",
+        "start": 1411200000,
+        "duration": 1411200000,
+        "sourceIn": 352800000
+      },
+      {
+        "itemId": "s3",
+        "mediaId": "vid_scene_3",
+        "start": 2822400000,
+        "duration": 1411200000,
+        "sourceIn": 0
+      }
+    ],
+    "cuts": [
+      {
+        "at": 1411200000,
+        "from": "s1",
+        "to": "s2",
+        "kind": "cut"
+      },
+      {
+        "at": 2822400000,
+        "from": "s2",
+        "to": "s3",
+        "kind": "fadeThroughBlack",
+        "half": 235200000
+      }
+    ],
+    "sound": [
+      {
+        "trackId": "trk_narration",
+        "role": "narration",
+        "gainDb": 0,
+        "muted": false,
+        "clips": [
+          {
+            "itemId": "n1",
+            "mediaId": "aud_n1",
+            "start": 0,
+            "duration": 1411200000,
+            "sourceIn": 0,
+            "gainDb": 0,
+            "fadeIn": 0,
+            "fadeOut": 0,
+            "muted": false
+          },
+          {
+            "itemId": "n2",
+            "mediaId": "aud_n2",
+            "start": 1411200000,
+            "duration": 1058400000,
+            "sourceIn": 0,
+            "gainDb": 0,
+            "fadeIn": 0,
+            "fadeOut": 0,
+            "muted": false
+          }
+        ]
+      },
+      {
+        "trackId": "trk_music",
+        "role": "music",
+        "gainDb": 0,
+        "muted": false,
+        "clips": [
+          {
+            "itemId": "m1",
+            "mediaId": "aud_music",
+            "start": 0,
+            "duration": 4233600000,
+            "sourceIn": 0,
+            "gainDb": 0,
+            "fadeIn": 0,
+            "fadeOut": 0,
+            "muted": false
+          }
+        ]
+      },
+      {
+        "trackId": "trk_sounds",
+        "role": "effects",
+        "gainDb": 0,
+        "muted": false,
+        "clips": [
+          {
+            "itemId": "fx1",
+            "mediaId": "aud_fx",
+            "start": 2822400000,
+            "duration": 352800000,
+            "sourceIn": 0,
+            "gainDb": -6,
+            "fadeIn": 0,
+            "fadeOut": 0,
+            "muted": false
+          }
+        ]
+      }
+    ],
+    "captions": {
+      "language": "de-DE",
+      "style": {
+        "sizeFraction": 0.06,
+        "bottomFraction": 0.08,
+        "maxWidthFraction": 0.9,
+        "textColor": "#FFFFFF",
+        "outlineColor": "#000000",
+        "outlineWidth": 0.004
+      },
+      "cues": [
+        {
+          "start": 0,
+          "end": 635040000,
+          "text": "Hallo Welt."
+        },
+        {
+          "start": 705600000,
+          "end": 1340640000,
+          "text": "Größe prüfen."
+        },
+        {
+          "start": 1411200000,
+          "end": 2469600000,
+          "text": "Zweite Szene."
+        }
+      ]
+    },
+    "markers": [
+      {
+        "time": 0,
+        "label": "Einleitung"
+      },
+      {
+        "time": 1411200000,
+        "label": "Hauptteil"
+      }
+    ],
+    "report": [
+      {
+        "kind": "approximation",
+        "subject": "transitions.dissolve",
+        "objects": [
+          "tr_1"
+        ]
+      },
+      {
+        "kind": "approximation",
+        "subject": "captionStyles.wordEmphasis",
+        "objects": [
+          "cap_de"
+        ]
+      },
+      {
+        "kind": "approximation",
+        "subject": "loudness",
+        "objects": []
+      },
+      {
+        "kind": "discarded",
+        "subject": "words",
+        "objects": [
+          "cap_de"
+        ]
+      },
+      {
+        "kind": "discarded",
+        "subject": "scenes",
+        "objects": [
+          "scn_1",
+          "scn_2",
+          "scn_3"
+        ]
+      },
+      {
+        "kind": "discarded",
+        "subject": "shots",
+        "objects": [
+          "sht_1",
+          "sht_2",
+          "sht_3"
+        ]
+      },
+      {
+        "kind": "synthetic",
+        "subject": "vid_scene_1",
+        "objects": [
+          "ai-image"
+        ]
+      },
+      {
+        "kind": "synthetic",
+        "subject": "aud_n1",
+        "objects": [
+          "ai-voice"
+        ]
+      },
+      {
+        "kind": "synthetic",
+        "subject": "aud_n2",
+        "objects": [
+          "ai-voice"
+        ]
+      },
+      {
+        "kind": "unreviewed",
+        "subject": "disclosure.deepfake",
+        "objects": []
+      },
+      {
+        "kind": "unreviewed",
+        "subject": "disclosure.platformFlags.youtubeGenAi",
+        "objects": []
+      }
+    ]
+  }
+}
