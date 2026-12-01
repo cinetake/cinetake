@@ -81,7 +81,7 @@ fn history(f: &Fixture) -> (u64, Option<u64>, Option<u64>, bool) {
 fn contents(path: &Path) -> BTreeMap<String, Vec<u8>> {
     assert!(fs::metadata(path).unwrap().len() < 8 * 1024 * 1024);
     let mut archive = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
-    assert_eq!(archive.len(), 9);
+    assert_eq!(archive.len(), 13);
     let mut files = BTreeMap::new();
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).unwrap();
@@ -96,6 +96,10 @@ fn contents(path: &Path) -> BTreeMap<String, Vec<u8>> {
                 "scorm12.js",
                 "scorm-bootstrap.js",
                 "imsmanifest.xml",
+                "imscp_rootv1p1p2.xsd",
+                "imsmd_rootv1p2p1.xsd",
+                "adlcp_rootv1p2.xsd",
+                "ims_xml.xsd",
                 "video.mp4"
             ]
             .contains(&name.as_str())
@@ -171,14 +175,14 @@ fn zip32(path: &Path) {
     assert_eq!(&end[..4], b"PK\x05\x06");
     assert_eq!(u16::from_le_bytes(end[4..6].try_into().unwrap()), 0);
     assert_eq!(u16::from_le_bytes(end[6..8].try_into().unwrap()), 0);
-    assert_eq!(u16::from_le_bytes(end[8..10].try_into().unwrap()), 9);
-    assert_eq!(u16::from_le_bytes(end[10..12].try_into().unwrap()), 9);
+    assert_eq!(u16::from_le_bytes(end[8..10].try_into().unwrap()), 13);
+    assert_eq!(u16::from_le_bytes(end[10..12].try_into().unwrap()), 13);
     assert_eq!(u16::from_le_bytes(end[20..22].try_into().unwrap()), 0);
     let size = u32::from_le_bytes(end[12..16].try_into().unwrap()) as usize;
     let offset = u32::from_le_bytes(end[16..20].try_into().unwrap()) as usize;
     assert_eq!(offset.checked_add(size), Some(raw.len() - 22));
     let mut central = offset;
-    for _ in 0..9 {
+    for _ in 0..13 {
         let record = raw.get(central..central + 46).unwrap();
         assert_eq!(&record[..4], b"PK\x01\x02");
         assert!(u16::from_le_bytes(record[6..8].try_into().unwrap()) <= 20);
@@ -201,12 +205,12 @@ fn scorm(files: &BTreeMap<String, Vec<u8>>) {
     assert!(manifest.contains("adlcp:scormtype=\"sco\" href=\"index.html\""));
     for name in files
         .keys()
-        .filter(|name| name.as_str() != "imsmanifest.xml")
+        .filter(|name| name.as_str() != "imsmanifest.xml" && !name.ends_with(".xsd"))
     {
         assert!(manifest.contains(&format!("<file href=\"{name}\"/>")));
     }
     assert_eq!(manifest.matches("<file ").count(), 8);
-    assert!(!manifest.contains("schemaLocation"));
+    assert!(manifest.contains("xsi:schemaLocation="));
     for (name, expected) in RESOURCES {
         assert_eq!(
             files[name].as_slice(),

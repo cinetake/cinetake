@@ -16,6 +16,7 @@ BOUND = 32 * 1024 * 1024
 ASSETS = {
     "imsmanifest.xml", "index.html", "player.js", "player.css", "training.js",
     "training.css", "scorm12.js", "scorm-bootstrap.js", "video.mp4",
+    "imscp_rootv1p1p2.xsd", "imsmd_rootv1p2p1.xsd", "adlcp_rootv1p2.xsd", "ims_xml.xsd",
 }
 CP = "http://www.imsproject.org/xsd/imscp_rootv1p1p2"
 ADL = "http://www.adlnet.org/xsd/adlcp_rootv1p2"
@@ -48,7 +49,7 @@ def check_zip32(raw, entries, require):
     # searching compressed/content bytes for signatures that may occur by chance.
     require(len(raw) >= 22 and raw[-22:-18] == b"PK\x05\x06", "classic final ZIP EOCD")
     _, disk, directory_disk, on_disk, total, size, offset, comment = struct.unpack("<4s4H2IH", raw[-22:])
-    require(disk == directory_disk == comment == 0 and on_disk == total == 9, "single-disk ZIP32 with nine entries")
+    require(disk == directory_disk == comment == 0 and on_disk == total == 13, "single-disk ZIP32 with thirteen entries")
     require(offset + size == len(raw) - 22, "no ZIP64 locator/end record between directory and EOCD")
     require(raw[offset:offset + 4] == b"PK\x01\x02", "central directory location")
     for entry in entries:
@@ -92,7 +93,7 @@ def check_manifest(raw, require):
             and resource.get("{" + ADL + "}scormtype") == "sco"
             and resource.get("href") == "index.html", "one SCO launches root index.html")
     files = [node.get("href") for node in resource.findall(ns("file"))]
-    require(len(files) == 8 and set(files) == ASSETS - {"imsmanifest.xml"}, "manifest exact local payload inventory")
+    require(len(files) == 8 and set(files) == {a for a in ASSETS if a != "imsmanifest.xml" and not a.endswith(".xsd")}, "manifest exact local payload inventory")
     require(all(node.tag == ns("file") for node in resource), "no resource dependencies or unlisted children")
     return {"organization": organizations[0].get("identifier"), "resource": resource.get("identifier"),
             "launch": resource.get("href"), "files": files}
@@ -258,7 +259,7 @@ def main():
         payloads, assets = {}, {}
         with zipfile.ZipFile(output) as archive:
             entries = archive.infolist()
-            require(len(entries) == 9 and set(archive.namelist()) == ASSETS, "exact nine unique SCORM assets")
+            require(len(entries) == 13 and set(archive.namelist()) == ASSETS, "exact thirteen unique SCORM assets")
             require(sum(entry.file_size for entry in entries) <= BOUND, "expanded package exceeds 32 MiB")
             check_zip32(archive_bytes, entries, require)
             for entry in entries:

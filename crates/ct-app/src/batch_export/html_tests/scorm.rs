@@ -18,7 +18,7 @@ fn mixed_scorm_html_file_queue_publishes_distinct_profiles_and_preserves_sources
         [Outcome::Completed, Outcome::Completed, Outcome::Completed]
     );
     let mut zip = zip::ZipArchive::new(fs::File::open(&items[0].output).unwrap()).unwrap();
-    assert_eq!(zip.len(), 9);
+    assert_eq!(zip.len(), 13);
     let mut manifest = String::new();
     zip.by_name("imsmanifest.xml")
         .unwrap()
