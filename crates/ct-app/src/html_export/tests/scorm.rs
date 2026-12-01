@@ -127,7 +127,11 @@ fn scorm_schema_files_are_shipped_unchanged() {
     ];
     for ((name, text), (expected_name, digest)) in package::SCHEMAS.iter().zip(expected) {
         assert_eq!(*name, expected_name);
-        assert_eq!(format!("{:x}", Sha256::digest(text.as_bytes())), digest, "{name}");
+        assert_eq!(
+            format!("{:x}", Sha256::digest(text.as_bytes())),
+            digest,
+            "{name}"
+        );
     }
     let directory = tempfile::tempdir().unwrap();
     let project = fixture::project();

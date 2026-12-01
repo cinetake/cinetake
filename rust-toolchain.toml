@@ -1,0 +1,5 @@
+# The release workflow and local builds use the same Rust release.
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

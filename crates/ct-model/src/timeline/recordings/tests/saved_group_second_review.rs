@@ -129,8 +129,8 @@ fn a_range_starting_less_than_a_millisecond_before_a_cut_keeps_the_media_next_to
         tl.speed_range(s(1.9995), s(3.0), Speed::from_factor(factor), None, None)
             .unwrap();
         tl.validate().unwrap();
-        for track in 0..3 {
-            let clips = &tl.tracks[track].clips;
+        for (track, lane) in tl.tracks[..3].iter().enumerate() {
+            let clips = &lane.clips;
             let what = format!("{factor}× track {track}");
             for pair in clips.windows(2) {
                 assert_eq!(pair[0].end(), pair[1].start, "{what}: {clips:?}");
@@ -139,7 +139,7 @@ fn a_range_starting_less_than_a_millisecond_before_a_cut_keeps_the_media_next_to
             }
             assert_eq!(clips[0].source_in, Time::ZERO, "{what}");
             assert_eq!(clips.last().unwrap().source_out(), s(4.0), "{what}");
-            assert!(tl.tracks[track].clip_at(s(2.0)).is_some(), "{what}");
+            assert!(lane.clip_at(s(2.0)).is_some(), "{what}");
         }
         // The parts keep one clock, piece by piece.
         for index in 0..tl.tracks[0].clips.len() {

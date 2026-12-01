@@ -56,8 +56,10 @@ fn main() -> eframe::Result {
             .with_title(ct_brand::APP_NAME)
             .with_app_id(ct_brand::APP_ID)
             .with_icon(
-                eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon/cinetake-256.png"))
-                    .unwrap_or_default(),
+                eframe::icon_data::from_png_bytes(include_bytes!(
+                    "../assets/icon/cinetake-256.png"
+                ))
+                .unwrap_or_default(),
             )
             // Reserve an alpha-capable surface for the root region selector. The
             // ordinary editor still clears opaquely and never reads desktop pixels.

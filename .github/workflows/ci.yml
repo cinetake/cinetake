@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   FFMPEG_BUILD: ffmpeg-n8.1-latest-win64-gpl-shared-8.1
@@ -35,14 +38,19 @@ jobs:
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
-      - name: Fetch FFmpeg SDK
+      - name: Fetch the pinned FFmpeg SDK (build-inputs release)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force .deps | Out-Null
-          Invoke-WebRequest "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/$env:FFMPEG_BUILD.zip" -OutFile .deps/ffmpeg.zip
-          Expand-Archive .deps/ffmpeg.zip -DestinationPath .deps
+          gh release download build-inputs --repo '${{ github.repository }}' --pattern 'ffmpeg-8.1-gpl-shared.zip' --dir .deps
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the FFmpeg SDK.' }
+          $hash = (Get-FileHash .deps/ffmpeg-8.1-gpl-shared.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne '0954955fe5fbcc1311b19efbeb84768d86bb40af5e8e6e0f27de5fc2ac80ea2c') { throw "Unexpected FFmpeg SDK $hash" }
+          Expand-Archive .deps/ffmpeg-8.1-gpl-shared.zip -DestinationPath .deps
           "FFMPEG_DIR=$PWD\.deps\$env:FFMPEG_BUILD" | Out-File -Append $env:GITHUB_ENV
-          "$PWD\.deps\$env:FFMPEG_BUILD\bin" | Out-File -Append $env:GITHUB_PATH
+          "$PWD\.deps\$env:FFMPEG_BUILDin" | Out-File -Append $env:GITHUB_PATH
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

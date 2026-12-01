@@ -389,12 +389,12 @@ fn a_recording_copied_from_a_higher_part_pastes_on_any_track() {
 /// audio, webcam).
 fn screen_cut_alone(tl: &mut Timeline, at: f64) -> [ClipId; 5] {
     let parts = record(tl, 1, 0.0, Some(FRAME));
-    for track in 1..4 {
-        tl.tracks[track].locked = true;
+    for track in &mut tl.tracks[1..4] {
+        track.locked = true;
     }
     let right = tl.split(&[parts[0]], s(at)).unwrap()[0];
-    for track in 1..4 {
-        tl.tracks[track].locked = false;
+    for track in &mut tl.tracks[1..4] {
+        track.locked = false;
     }
     [parts[0], right, parts[1], parts[2], parts[3]]
 }

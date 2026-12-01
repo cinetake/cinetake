@@ -10,6 +10,7 @@ LICENSE
 NOTICE
 README.md
 deny.toml
+rust-toolchain.toml
 crates
 samples
 vendor
@@ -18,6 +19,7 @@ tools
 !tools/recording_lab
 !tools/review_uia
 docs/code-signing-policy.md
+docs/composition-quiet-review.md
 docs/quick-start.md
 docs/caption-generation-setup.md
 docs/caption-typewriter.md

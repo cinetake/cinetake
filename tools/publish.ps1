@@ -149,10 +149,10 @@ try {
             (Split-Path $FfmpegZip -Leaf) = 'FFMPEG_ZIP_SHA256'
             'ct-speech.exe' = 'SPEECH_SHA256'; 'ct-speech-turbo.exe' = 'SPEECH_TURBO_SHA256'; 'ct-speech-words.exe' = 'SPEECH_WORDS_SHA256'
         }
-        $uploads = foreach ($name in $pins.Keys) {
-            $path = if ($name -like 'ct-speech*') { Join-Path $HelperDir $name } else { $FfmpegZip }
-            $pin = [regex]::Match($workflow, "(?m)^\s*$($pins[$name]):\s*([0-9a-f]{64})\s*$").Groups[1].Value
-            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin) { throw "$name does not match its pin in release.yml." }
+        $uploads = foreach ($inputName in $pins.Keys) {
+            $path = if ($inputName -like 'ct-speech*') { Join-Path $HelperDir $inputName } else { $FfmpegZip }
+            $pin = [regex]::Match($workflow, "(?m)^\s*$($pins[$inputName]):\s*([0-9a-f]{64})\s*$").Groups[1].Value
+            if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pin) { throw "$inputName does not match its pin in release.yml." }
             $path
         }
         $body = 'Fixed inputs of the release workflow: the unmodified BtbN FFmpeg 8.1 GPL shared SDK and the verified speech helpers whose identities the application pins. Not an application release.'
