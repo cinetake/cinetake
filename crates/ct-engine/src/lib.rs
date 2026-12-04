@@ -8,6 +8,7 @@ pub mod annotations;
 pub mod audio_alignment;
 pub mod audio_analysis;
 pub mod audio_levels;
+pub mod background_masks;
 pub mod backgrounds;
 pub mod camera;
 pub mod captions;

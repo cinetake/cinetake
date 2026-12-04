@@ -66,6 +66,7 @@ fn both(bands: SpectrumBandCount) -> (Project, ClipId, ClipId) {
     clip_mut(&mut project.timeline, picture).effects.motion_blur = Some(MotionBlur {
         exposure: Time(14_112_037),
         include_camera: false,
+        include_content: false,
     });
     let spectrum = annotation(&mut project.timeline, 1, bands);
     (project, picture, spectrum)
@@ -106,6 +107,7 @@ fn motion_only_remains_seventeen_for_zero_exact_ticks_and_maximum_then_returns_t
         clip_mut(&mut project.timeline, picture).effects.motion_blur = Some(MotionBlur {
             exposure,
             include_camera: false,
+            include_content: false,
         });
         let saved = assert_schema(&project, 17);
         assert!(!saved.contains("spectrum_bands"));
@@ -114,7 +116,8 @@ fn motion_only_remains_seventeen_for_zero_exact_ticks_and_maximum_then_returns_t
             loaded.timeline.clip(picture).unwrap().effects.motion_blur,
             Some(MotionBlur {
                 exposure,
-                include_camera: false
+                include_camera: false,
+                include_content: false,
             })
         );
         clip_mut(&mut project.timeline, picture).effects.motion_blur = None;

@@ -2117,6 +2117,8 @@ scene-package-unknown = Provenienza sconosciuta
 scene-package-nonsynthetic = Dichiaro che questa registrazione non è sintetica
 scene-package-synthetic = Dichiaro la presenza di contenuti sintetici in questa registrazione
 scene-package-declarer = Nome della persona dichiarante
+scene-package-confirmer = Nome della persona che conferma le informazioni sull’IA
+scene-package-confirmer-required = Il pacchetto indica le parti della registrazione generate dall’IA e chi lo conferma. Inserisci il tuo nome per creare il pacchetto.
 scene-package-reason = Codice del motivo del contenuto sintetico (lettere minuscole e trattini)
 scene-package-deepfake = Decisione sulla divulgazione di deepfake
 scene-package-genai = Decisione sulla divulgazione di IA generativa su YouTube
@@ -2232,6 +2234,8 @@ take-session-reviewed = Ho controllato ogni ripresa da inviare, le assegnazioni,
 take-session-rights-note = Queste dichiarazioni si applicano a tutte le riprese renderizzate incluse. Il permesso di ridistribuire un file separato è distinto dal permesso di modificarne, renderizzarne o pubblicarne le fonti.
 take-session-redistributable = Autorizzo la ridistribuzione delle riprese renderizzate incluse come file separati
 take-session-license-limit = La licenza UTF8 allegata non deve superare 1 MiB.
+take-session-declarer-required = Una dichiarazione di provenienza richiede il nome della persona dichiarante.
+take-session-declarations-invalid = Controlla diritti e provenienza: la licenza e la fonte dei diritti non possono essere vuote, il codice del motivo usa solo lettere minuscole, cifre e trattini, e una licenza allegata non può essere vuota.
 take-session-provenance = Dichiarazioni di provenienza per l’invio
 take-session-unmarked-only = La dichiarazione seguente vale solo per le riprese senza contrassegno nel file renderizzato.
 take-session-provenance-note = La provenienza è sconosciuta per impostazione predefinita. Nomi, metodi di acquisizione e hash dei file non dimostrano la provenienza. L’applicazione non autentica le dichiarazioni esplicite dell’utente.
@@ -2496,6 +2500,9 @@ fx-motion-camera-transition-unavailable = Questa transizione immagine/3D con cam
 fx-motion-exclude-camera = Escludi camera della composizione
 
 fx-motion-camera-blur-note = Le transizioni Sfocatura supportano la sfocatura della camera solo se posizione, scala e rotazione campionate della clip restano costanti.
+fx-motion-include-content = Includi contenuto animato
+fx-motion-exclude-content = Escludi contenuto animato
+fx-motion-content-scope = Ridisegna l’intera clip a ogni campione di esposizione: opacità, ritaglio, angoli, transizioni semplici, cursore, animazione di testo e Lottie e movimento nei gruppi. I fotogrammi video restano l’immagine alla testina, quindi il movimento nel video non cambia. Il rendering può richiedere fino a nove volte più tempo.
 
 # Explicit offline HTML automation grant.
 automation-grant-html = Scegli destinazione HTML…
@@ -2646,3 +2653,14 @@ project-import-issue-io-011 = La destinazione non può essere usata: esiste già
 project-import-issue-io-012 = Non è stato possibile creare la cartella del progetto.
 project-import-issue-limit = Il pacchetto supera un limite di questa importazione.
 project-import-issue-cancelled = Annullato.
+
+# Windows application updates
+action-check-for-updates = Controlla aggiornamenti
+prefs-auto-check-updates = Controlla automaticamente gli aggiornamenti all’avvio
+updates-checking = Ricerca di aggiornamenti…
+updates-available = È disponibile la versione { $version }.
+updates-open-release = Apri la pagina di download
+updates-current = Hai già la versione più recente.
+updates-unconfigured = Per questa build non è configurata una fonte di aggiornamenti.
+updates-failed = Impossibile controllare gli aggiornamenti. Riprova più tardi.
+updates-available-notice = È disponibile la versione { $version }. Apri Aiuto → Controlla aggiornamenti.

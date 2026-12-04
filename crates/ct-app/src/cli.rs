@@ -52,6 +52,7 @@ pub struct ExportArgs {
 mod export_args;
 mod export_notice;
 mod range;
+pub mod word_timing;
 pub use export_args::parse_export_args;
 
 /// Runs `cinetake export …`; returns the process exit code.
@@ -147,7 +148,9 @@ pub fn run_export(args: &[String]) -> i32 {
         },
         |message| eprintln!("{message}"),
         |project, _job, cancel, progress| {
-            export_delivery::run(project, &prepared, cancel, |value| match value {
+            // Masks are computed in the editor; a project that needs them is refused.
+            let no_masks = ct_engine::background_masks::BackgroundMasks::none();
+            export_delivery::run(project, &prepared, &no_masks, cancel, |value| match value {
                 Progress::Rendering(value) => progress(value),
                 Progress::Packaging {
                     completed_bytes,

@@ -33,6 +33,7 @@ pub(super) fn set(
     id: ClipId,
     exposure: i64,
     include_camera: bool,
+    include_content: bool,
 ) -> ct_model::EditResult<()> {
     if !valid_clip_motion_blur(exposure) {
         return Err(EditError::InvalidTime);
@@ -40,6 +41,7 @@ pub(super) fn set(
     let blur = MotionBlur {
         exposure: Time(exposure),
         include_camera,
+        include_content,
     };
     blur.validate().map_err(|_| EditError::InvalidTime)?;
     let clip = target(timeline, id)?;

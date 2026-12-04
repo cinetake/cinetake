@@ -28,19 +28,6 @@ emoji-icon-font (SIL OFL 1.1 / MIT)
 System fonts (Segoe UI, Microsoft YaHei, Yu Gothic, Malgun Gothic, Noto Sans) are
 loaded from the operating system at runtime and are not distributed with Cinetake.
 
-SCORM 1.2 schema files, written unchanged into every SCORM 1.2 export:
-imscp_rootv1p1p2.xsd (IMS Content Packaging 1.1.2), imsmd_rootv1p2p1.xsd (IMS
-Meta-data 1.2.1), adlcp_rootv1p2.xsd (ADL SCORM 1.2 extensions), ims_xml.xsd.
-  Origin:    IMS Global Learning Consortium and the Advanced Distributed Learning
-             (ADL) Initiative; imscp_rootv1p1p2.xsd carries
-             "Copyright (c) 2001 IMS GLC, Inc.". The files contain no licence text.
-  Obtained:  SCORM 1.2 schema definition bundle,
-             https://scorm.com/scorm-explained/technical-scorm/content-packaging/xml-schema-definition-files/
-  SHA-256:   d9ee699094e0db4518cf0143c81873d196b2683cf1c5ed770f108239ee079dda imscp_rootv1p1p2.xsd
-             51310a1097f373e619e54ef2ba9c050117de4822e6119a1cc2a3d07cfe450db9 imsmd_rootv1p2p1.xsd
-             173decaf9cd31ea847e6ff6853c702137974aca6b56567151aa4a885e0aa4883 adlcp_rootv1p2.xsd
-             5209ff1d1e89cac16e797a2cdb0d5f345343ad97c1b125483a4bc6fc29319bd5 ims_xml.xsd
-
 Private speech helper (ct-speech; Cinetake adapter GPL-3.0-or-later):
   Stock whisper.cpp/ggml, MIT, revision f049fff95a089aa9969deb009cdd4892b3e74916
   https://github.com/ggml-org/whisper.cpp

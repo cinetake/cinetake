@@ -1,4 +1,5 @@
 //! Explicit session sharing and exact input/output grants. No command handlers.
+use crate::ui::direction::ShowMirrored as _;
 use std::path::PathBuf;
 
 use super::files::fixed_video::PROFILES as FIXED_VIDEO_PROFILES;
@@ -103,7 +104,7 @@ fn show_window_with_fixed_video_picker(
         .open(&mut open)
         .collapsible(false)
         .default_width(540.0)
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             egui::ScrollArea::vertical()
                 .max_height((ctx.content_rect().height() - 160.0).max(180.0))
                 .show(ui, |ui| {

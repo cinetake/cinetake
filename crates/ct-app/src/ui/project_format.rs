@@ -1,5 +1,7 @@
 //! Canvas dimensions and exact frame rate, edited as a cancellable project draft.
 
+use crate::ui::direction::GridExt as _;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use ct_i18n::tr;
 use ct_model::FrameRate;
@@ -17,7 +19,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
     let mut open = true;
     let mut apply = false;
     let mut cancel = false;
-    let modal = egui::Modal::new(egui::Id::new("project_format")).show(ui.ctx(), |ui| {
+    let modal = egui::Modal::new(egui::Id::new("project_format")).show_mirrored(ui.ctx(), |ui| {
         ui.set_width(460.0);
         ui.heading(tr("project-format-title"));
         ui.label(tr("project-format-description"));
@@ -25,7 +27,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
         egui::Grid::new("project_format_fields")
             .num_columns(2)
             .spacing([12.0, 8.0])
-            .show(ui, |ui| {
+            .show_in_direction(ui, |ui| {
                 canvas(ui, &mut draft, monitor_size);
                 rate(ui, &mut draft);
             });
@@ -56,24 +58,32 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
 }
 
 fn canvas(ui: &mut Ui, draft: &mut FormatDraft, monitor_size: Option<[u32; 2]>) {
-    ui.label(tr("project-format-preset"));
-    let preset = CanvasPreset::for_canvas(draft.canvas);
-    let response = ComboBox::from_id_salt("project_format_preset")
-        .selected_text(preset.map_or_else(|| tr("project-format-custom"), |p| tr(p.label())))
-        .width(270.0)
-        .show_choices(ui, |ui| {
-            for p in CanvasPreset::ALL {
-                if ui
-                    .selectable_label(preset == Some(p), tr(p.label()))
-                    .clicked()
-                {
-                    draft.canvas = p.canvas();
-                }
-            }
-        })
-        .response;
-    accessible_name(&response, &tr("project-format-preset"));
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label(tr("project-format-preset"));
+        },
+        |ui| {
+            let preset = CanvasPreset::for_canvas(draft.canvas);
+            let response = ComboBox::from_id_salt("project_format_preset")
+                .selected_text(
+                    preset.map_or_else(|| tr("project-format-custom"), |p| tr(p.label())),
+                )
+                .width(270.0)
+                .show_choices(ui, |ui| {
+                    for p in CanvasPreset::ALL {
+                        if ui
+                            .selectable_label(preset == Some(p), tr(p.label()))
+                            .clicked()
+                        {
+                            draft.canvas = p.canvas();
+                        }
+                    }
+                })
+                .response;
+            accessible_name(&response, &tr("project-format-preset"));
+        },
+    );
     ui.label("");
     monitor_button(ui, draft, monitor_size);
     ui.end_row();
@@ -121,17 +131,23 @@ fn dimension(ui: &mut Ui, key: &str, value: &mut u32) {
 }
 
 fn rate(ui: &mut Ui, draft: &mut FormatDraft) {
-    ui.label(tr("project-format-frame-rate"));
-    let response = ComboBox::from_id_salt("project_format_rate")
-        .selected_text(draft.frame_rate.label())
-        .show_choices(ui, |ui| {
-            for rate in FrameRate::PRESETS {
-                ui.selectable_value(&mut draft.frame_rate, rate, rate.label());
-            }
-        })
-        .response;
-    accessible_name(&response, &tr("project-format-frame-rate"));
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label(tr("project-format-frame-rate"));
+        },
+        |ui| {
+            let response = ComboBox::from_id_salt("project_format_rate")
+                .selected_text(draft.frame_rate.label())
+                .show_choices(ui, |ui| {
+                    for rate in FrameRate::PRESETS {
+                        ui.selectable_value(&mut draft.frame_rate, rate, rate.label());
+                    }
+                })
+                .response;
+            accessible_name(&response, &tr("project-format-frame-rate"));
+        },
+    );
     for (key, component) in [
         ("project-format-rate-numerator", &mut draft.frame_rate.num),
         ("project-format-rate-denominator", &mut draft.frame_rate.den),

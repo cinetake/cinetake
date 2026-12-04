@@ -18,11 +18,17 @@ pub const APP_ORGANIZATION: &str = "Cinetake";
 /// autosaves left in their platform folders are taken over.
 pub const PREVIOUS_NAMES: &[(&str, &str)] = &[("Camtopia", "Camtopia")];
 
-/// Product version (taken from the workspace manifest).
-pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Package version for a portable build, or the workspace version in development.
+pub const APP_VERSION: &str = match option_env!("CINETAKE_PACKAGE_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
 
-/// Release channel shown in the UI until the first stable release.
-pub const APP_CHANNEL: &str = "alpha";
+/// Label for unpackaged development builds.
+pub const APP_CHANNEL: Option<&str> = match option_env!("CINETAKE_PACKAGE_VERSION") {
+    Some(_) => None,
+    None => Some("alpha"),
+};
 
 /// Project file extension (without the dot).
 pub const PROJECT_EXT: &str = "ctproj";
@@ -45,12 +51,100 @@ pub const LICENSE_SPDX: &str = "GPL-3.0-or-later";
 
 /// Full display title, e.g. "Cinetake 0.1.0 (alpha)".
 pub fn display_title() -> String {
-    format!("{APP_NAME} {APP_VERSION} ({APP_CHANNEL})")
+    match APP_CHANNEL {
+        Some(channel) => format!("{APP_NAME} {APP_VERSION} ({channel})"),
+        None => format!("{APP_NAME} {APP_VERSION}"),
+    }
+}
+
+/// Application icon as a Windows ICO file with PNG-compressed images
+/// (16 to 256 pixels). The design source lives in `docs/design/cinetake-schnitt-c`.
+pub const APP_ICON_ICO: &[u8] = include_bytes!("../assets/app-icon.ico");
+
+/// One image of an ICO file, as stored in its directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IconImage<'a> {
+    /// Edge length in pixels (the directory stores 256 as 0).
+    pub size: u32,
+    /// Bits per pixel.
+    pub bit_count: u16,
+    /// The stored image: PNG or a DIB without its file header.
+    pub data: &'a [u8],
+}
+
+/// Lists the square images of an ICO file, or `None` when the directory is invalid.
+pub fn icon_images(ico: &[u8]) -> Option<Vec<IconImage<'_>>> {
+    let u16_at = |at: usize| Some(u16::from_le_bytes(ico.get(at..at + 2)?.try_into().ok()?));
+    let u32_at = |at: usize| Some(u32::from_le_bytes(ico.get(at..at + 4)?.try_into().ok()?));
+    if u16_at(0)? != 0 || u16_at(2)? != 1 {
+        return None;
+    }
+    let count = usize::from(u16_at(4)?);
+    let mut images = Vec::with_capacity(count);
+    for index in 0..count {
+        let entry = 6 + 16 * index;
+        let edge = |at: usize| match *ico.get(at)? {
+            0 => Some(256),
+            size => Some(u32::from(size)),
+        };
+        let (width, height) = (edge(entry)?, edge(entry + 1)?);
+        let length = usize::try_from(u32_at(entry + 8)?).ok()?;
+        let offset = usize::try_from(u32_at(entry + 12)?).ok()?;
+        let data = ico.get(offset..offset.checked_add(length)?)?;
+        if width != height || data.is_empty() {
+            return None;
+        }
+        images.push(IconImage {
+            size: width,
+            bit_count: u16_at(entry + 6)?,
+            data,
+        });
+    }
+    (!images.is_empty()).then_some(images)
+}
+
+/// The PNG of the application icon closest to `size` pixels, preferring larger images.
+pub fn app_icon_png(size: u32) -> &'static [u8] {
+    let images = icon_images(APP_ICON_ICO).expect("embedded application icon is valid");
+    images
+        .iter()
+        .filter(|image| image.size >= size)
+        .min_by_key(|image| image.size)
+        .or_else(|| images.iter().max_by_key(|image| image.size))
+        .expect("embedded application icon has images")
+        .data
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_icon_holds_png_images_from_16_to_256_pixels() {
+        let images = icon_images(APP_ICON_ICO).unwrap();
+        let sizes: Vec<u32> = images.iter().map(|image| image.size).collect();
+        assert!(sizes.contains(&16) && sizes.contains(&32) && sizes.contains(&256));
+        for image in &images {
+            assert!(
+                image.data.starts_with(b"\x89PNG\r\n\x1a\n"),
+                "{}",
+                image.size
+            );
+            assert_eq!(image.bit_count, 32);
+        }
+        assert_eq!(app_icon_png(256).len(), images.last().unwrap().data.len());
+        assert!(app_icon_png(4096).starts_with(b"\x89PNG"));
+    }
+
+    #[test]
+    fn icon_directory_refuses_truncated_or_foreign_data() {
+        assert_eq!(icon_images(b""), None);
+        assert_eq!(icon_images(b"\x89PNG\r\n\x1a\n"), None);
+        assert_eq!(icon_images(&APP_ICON_ICO[..40]), None);
+        let mut cursor = APP_ICON_ICO.to_vec();
+        cursor[2] = 2;
+        assert_eq!(icon_images(&cursor), None);
+    }
 
     #[test]
     fn extensions_have_no_leading_dot() {

@@ -8,21 +8,27 @@ pub(crate) fn row(
     path: &mut PathBuf,
     options: &ExportOptions,
 ) {
-    ui.label(tr("export-delivery"));
-    let before = *delivery;
-    let response = egui::ComboBox::from_id_salt("export_delivery")
-        .width(300.0)
-        .selected_text(tr(delivery.label()))
-        .show_choices(ui, |ui| {
-            for value in Delivery::ALL {
-                ui.selectable_value(delivery, value, tr(value.label()));
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label(tr("export-delivery"));
+        },
+        |ui| {
+            let before = *delivery;
+            let response = egui::ComboBox::from_id_salt("export_delivery")
+                .width(300.0)
+                .selected_text(tr(delivery.label()))
+                .show_choices(ui, |ui| {
+                    for value in Delivery::ALL {
+                        ui.selectable_value(delivery, value, tr(value.label()));
+                    }
+                });
+            crate::ui::widgets::accessible_name(&response.response, &tr("export-delivery"));
+            if *delivery != before {
+                path.set_extension(delivery.extension(options));
             }
-        });
-    crate::ui::widgets::accessible_name(&response.response, &tr("export-delivery"));
-    if *delivery != before {
-        path.set_extension(delivery.extension(options));
-    }
-    ui.end_row();
+        },
+    );
 }
 
 pub(crate) fn progress(ui: &mut egui::Ui, progress: Option<Progress>) {

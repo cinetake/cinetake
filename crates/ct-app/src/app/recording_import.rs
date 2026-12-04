@@ -140,6 +140,7 @@ impl EditorApp {
             && !self.can_offer_recovery()
             && !self.state.show_preferences
             && !self.state.show_about
+            && !self.state.update_check.open
             && self.state.quick_layout.is_none()
             && self.state.export_dialog.is_none()
             && self.state.export_run.is_none()

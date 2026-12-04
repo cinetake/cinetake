@@ -1,4 +1,5 @@
 use super::{admission, jobs, panel, recovery, session, workspace::Workspace};
+use crate::ui::direction::ShowMirrored as _;
 use crate::{EditorApp, scoped_editor::EditorOwner};
 use ct_model::{ClipId, Time};
 use std::{
@@ -349,7 +350,10 @@ pub fn update(app: &mut EditorApp, ctx: &egui::Context) {
                     app.takes.ready = completion.batch;
                     app.takes.reviewing = true;
                     app.takes.form.reviewed = false;
-                    app.takes.dirty_declarations = false;
+                    // Refused declarations were packaged as neutral defaults; the
+                    // user's own entries still need a successful package review.
+                    app.takes.dirty_declarations =
+                        jobs::check_declarations(&app.takes.form).is_err();
                 }
                 if completion.opened && keep {
                     app.takes.workspace = None;
@@ -425,56 +429,57 @@ fn show_preview(app: &mut EditorApp, ctx: &egui::Context) {
         return;
     };
     let mut close = false;
-    let response = egui::Modal::new(egui::Id::new("take_outgoing_preview")).show(ctx, |ui| {
-        ui.set_width(640.0_f32.min((ctx.content_rect().width() - 40.0).max(260.0)));
-        ui.heading(ct_i18n::tr("take-session-preview"));
-        close = ui.button(ct_i18n::tr("batch-close")).clicked();
-        preview.request_size(640, 360);
-        if let Some(texture) = preview.texture() {
-            ui.add(
-                egui::Image::from_texture(texture)
-                    .max_width(ui.available_width())
-                    .max_height(360.0),
-            );
-        } else {
-            ui.spinner();
-        }
-        ui.horizontal_wrapped(|ui| {
-            if ui.button(ct_i18n::tr("scene-package-play")).clicked() {
-                preview.play();
+    let response =
+        egui::Modal::new(egui::Id::new("take_outgoing_preview")).show_mirrored(ctx, |ui| {
+            ui.set_width(640.0_f32.min((ctx.content_rect().width() - 40.0).max(260.0)));
+            ui.heading(ct_i18n::tr("take-session-preview"));
+            close = ui.button(ct_i18n::tr("batch-close")).clicked();
+            preview.request_size(640, 360);
+            if let Some(texture) = preview.texture() {
+                ui.add(
+                    egui::Image::from_texture(texture)
+                        .max_width(ui.available_width())
+                        .max_height(360.0),
+                );
+            } else {
+                ui.spinner();
             }
-            if ui.button(ct_i18n::tr("scene-package-pause")).clicked() {
-                preview.pause();
-            }
-            if ui
-                .button(ct_i18n::tr(if preview.sound_enabled() {
-                    "scene-package-silent"
-                } else {
-                    "scene-package-sound"
-                }))
-                .clicked()
-            {
-                if preview.sound_enabled() {
-                    preview.disable_sound();
-                } else {
-                    preview.enable_sound(ctx);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(ct_i18n::tr("scene-package-play")).clicked() {
+                    preview.play();
                 }
+                if ui.button(ct_i18n::tr("scene-package-pause")).clicked() {
+                    preview.pause();
+                }
+                if ui
+                    .button(ct_i18n::tr(if preview.sound_enabled() {
+                        "scene-package-silent"
+                    } else {
+                        "scene-package-sound"
+                    }))
+                    .clicked()
+                {
+                    if preview.sound_enabled() {
+                        preview.disable_sound();
+                    } else {
+                        preview.enable_sound(ctx);
+                    }
+                }
+            });
+            let mut seconds = preview.position().as_seconds();
+            if ui
+                .add(egui::Slider::new(
+                    &mut seconds,
+                    0.0..=preview.duration().as_seconds(),
+                ))
+                .changed()
+            {
+                preview.seek(Time::from_seconds(seconds));
+            }
+            if let Some(error) = preview.error() {
+                ui.label(format!("{error:?}"));
             }
         });
-        let mut seconds = preview.position().as_seconds();
-        if ui
-            .add(egui::Slider::new(
-                &mut seconds,
-                0.0..=preview.duration().as_seconds(),
-            ))
-            .changed()
-        {
-            preview.seek(Time::from_seconds(seconds));
-        }
-        if let Some(error) = preview.error() {
-            ui.label(format!("{error:?}"));
-        }
-    });
     #[cfg(test)]
     if close {
         eprintln!("TAKE_PREVIEW_EXPLICIT_CLOSE");
@@ -500,7 +505,7 @@ fn show_pending_resolution(app: &mut EditorApp, ctx: &egui::Context) {
         .collect::<Vec<_>>();
     let mut resolve = false;
     let mut close = false;
-    egui::Modal::new(egui::Id::new("take_pending_recovery")).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("take_pending_recovery")).show_mirrored(ctx, |ui| {
         ui.set_width(600.0_f32.min((ctx.content_rect().width() - 40.0).max(260.0)));
         ui.heading(ct_i18n::tr("take-session-pending-title"));
         ui.label(ct_i18n::tr("take-session-pending-note"));

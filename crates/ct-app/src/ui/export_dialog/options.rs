@@ -14,23 +14,30 @@ fn combo<T: Copy + PartialEq>(
     value: &mut T,
     choices: &[(T, String)],
 ) -> bool {
-    ui.label(tr(key));
-    let selected = choices
-        .iter()
-        .find(|(choice, _)| choice == value)
-        .map_or_else(|| tr("export-custom"), |(_, label)| label.clone());
-    let mut picked = false;
-    let response = egui::ComboBox::from_id_salt(key)
-        .selected_text(selected)
-        .show_choices(ui, |ui| {
-            for (choice, label) in choices {
-                picked |= ui.selectable_value(value, *choice, label).clicked();
-            }
-        });
-    accessible_name(&response.response, &tr(key));
-    ui.end_row();
-    picked
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label(tr(key));
+        },
+        |ui| {
+            let selected = choices
+                .iter()
+                .find(|(choice, _)| choice == value)
+                .map_or_else(|| tr("export-custom"), |(_, label)| label.clone());
+            let mut picked = false;
+            let response = egui::ComboBox::from_id_salt(key)
+                .selected_text(selected)
+                .show_choices(ui, |ui| {
+                    for (choice, label) in choices {
+                        picked |= ui.selectable_value(value, *choice, label).clicked();
+                    }
+                });
+            accessible_name(&response.response, &tr(key));
+            picked
+        },
+    )
 }
+
 pub fn preset_rows(
     ui: &mut egui::Ui,
     o: &mut ExportOptions,
@@ -89,23 +96,41 @@ fn rows(
     }
     let c = o.encoding();
     if c.video.is_some_and(VideoCodec::has_rate_control) && c.rate.is_none() {
-        ui.label(tr("export-quality"));
-        ui.horizontal_wrapped(|ui| {
-            for quality in Quality::ALL {
-                ui.radio_value(&mut o.quality, quality, tr(quality.label_id()));
-            }
-        });
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                ui.label(tr("export-quality"));
+            },
+            |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    for quality in Quality::ALL {
+                        ui.radio_value(&mut o.quality, quality, tr(quality.label_id()));
+                    }
+                });
+            },
+        );
     }
     if c.video.is_some_and(|codec| !codec.hardware().is_empty()) {
-        ui.label(tr("export-hardware"));
-        crate::ui::widgets::row_checkbox(ui, &mut o.hardware, &tr("export-hardware"));
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                ui.label(tr("export-hardware"));
+            },
+            |ui| {
+                crate::ui::widgets::row_checkbox(ui, &mut o.hardware, &tr("export-hardware"));
+            },
+        );
     }
     if !html && matches!(c.container, Container::Mp4 | Container::Mov) {
-        ui.label(tr("export-fast-start"));
-        crate::ui::widgets::row_checkbox(ui, &mut o.fast_start, &tr("export-fast-start"));
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                ui.label(tr("export-fast-start"));
+            },
+            |ui| {
+                crate::ui::widgets::row_checkbox(ui, &mut o.fast_start, &tr("export-fast-start"));
+            },
+        );
     }
     if html
         || (has_markers
@@ -119,15 +144,27 @@ fn rows(
         } else {
             "export-chapters"
         };
-        ui.label(tr(key));
-        crate::ui::widgets::row_checkbox(ui, &mut o.chapters, &tr(key));
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                ui.label(tr(key));
+            },
+            |ui| {
+                crate::ui::widgets::row_checkbox(ui, &mut o.chapters, &tr(key));
+            },
+        );
     }
     // Offered for every export; what it comes to for this one is said below the
     // options, where the project is known.
-    ui.label(tr("export-marking"));
-    crate::ui::widgets::row_checkbox(ui, &mut o.mark_synthetic, &tr("export-marking"));
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label(tr("export-marking"));
+        },
+        |ui| {
+            crate::ui::widgets::row_checkbox(ui, &mut o.mark_synthetic, &tr("export-marking"));
+        },
+    );
     if !o.has_video() && matches!(o.captions, CaptionExport::Off | CaptionExport::BurnIn) {
         o.captions = CaptionExport::Off;
     }
@@ -164,109 +201,136 @@ fn rows(
     }
 }
 fn resolution(ui: &mut egui::Ui, o: &mut ExportOptions, canvas: Option<[u32; 2]>) {
-    ui.label(tr("export-size"));
-    let label = |side: Option<u32>| match canvas {
-        Some(canvas) => {
-            let [w, h] = output_size(canvas, side);
-            if side.is_none() {
-                format!("{} ({w} × {h})", tr("export-size-project"))
-            } else {
-                format!("{w} × {h}")
-            }
-        }
-        None => side.map_or_else(
-            || tr("export-size-project"),
-            |side| ct_i18n::tr!("batch-short-side", size = side as i64),
-        ),
-    };
-    let response = egui::ComboBox::from_id_salt("export_size")
-        .selected_text(if let Some([w, h]) = o.exact_size {
-            format!("{w} × {h}")
-        } else {
-            label(o.short_side)
-        })
-        .show_choices(ui, |ui| {
-            for side in SHORT_SIDES {
-                if ui
-                    .selectable_label(o.exact_size.is_none() && o.short_side == side, label(side))
-                    .clicked()
-                {
-                    o.exact_size = None;
-                    o.short_side = side;
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label(tr("export-size"));
+        },
+        |ui| {
+            let label = |side: Option<u32>| match canvas {
+                Some(canvas) => {
+                    let [w, h] = output_size(canvas, side);
+                    if side.is_none() {
+                        format!("{} ({w} × {h})", tr("export-size-project"))
+                    } else {
+                        format!("{w} × {h}")
+                    }
                 }
-            }
-            if ui
-                .selectable_label(o.exact_size.is_some(), tr("export-custom"))
-                .clicked()
-            {
-                o.exact_size.get_or_insert(canvas.unwrap_or([1920, 1080]));
-                o.short_side = None;
-            }
-        });
-    accessible_name(&response.response, &tr("export-size"));
-    ui.end_row();
+                None => side.map_or_else(
+                    || tr("export-size-project"),
+                    |side| ct_i18n::tr!("batch-short-side", size = side as i64),
+                ),
+            };
+            let response = egui::ComboBox::from_id_salt("export_size")
+                .selected_text(if let Some([w, h]) = o.exact_size {
+                    format!("{w} × {h}")
+                } else {
+                    label(o.short_side)
+                })
+                .show_choices(ui, |ui| {
+                    for side in SHORT_SIDES {
+                        if ui
+                            .selectable_label(
+                                o.exact_size.is_none() && o.short_side == side,
+                                label(side),
+                            )
+                            .clicked()
+                        {
+                            o.exact_size = None;
+                            o.short_side = side;
+                        }
+                    }
+                    if ui
+                        .selectable_label(o.exact_size.is_some(), tr("export-custom"))
+                        .clicked()
+                    {
+                        o.exact_size.get_or_insert(canvas.unwrap_or([1920, 1080]));
+                        o.short_side = None;
+                    }
+                });
+            accessible_name(&response.response, &tr("export-size"));
+        },
+    );
     if let Some(size) = &mut o.exact_size {
         for (axis, key) in ["export-width", "export-height"].into_iter().enumerate() {
-            ui.label(tr(key));
-            let response = ui.add(
-                egui::DragValue::new(&mut size[axis])
-                    .range(2..=16384)
-                    .speed(2),
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr(key));
+                },
+                |ui| {
+                    let response = ui.add(
+                        egui::DragValue::new(&mut size[axis])
+                            .range(2..=16384)
+                            .speed(2),
+                    );
+                    accessible_name(&response, &tr(key));
+                },
             );
-            accessible_name(&response, &tr(key));
-            ui.end_row();
         }
     }
 }
 fn frame_rate(ui: &mut egui::Ui, o: &mut ExportOptions, project_rate: Option<FrameRate>) {
     let id = ui.id().with("export-custom-fps");
     let mut custom = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(false);
-    ui.label(tr("export-fps"));
-    let label = o.frame_rate.map_or_else(
-        || {
-            project_rate.map_or_else(
-                || tr("export-fps-project"),
-                |rate| format!("{} ({})", tr("export-fps-project"), rate.label()),
-            )
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label(tr("export-fps"));
         },
-        |rate| rate.label(),
+        |ui| {
+            let label = o.frame_rate.map_or_else(
+                || {
+                    project_rate.map_or_else(
+                        || tr("export-fps-project"),
+                        |rate| format!("{} ({})", tr("export-fps-project"), rate.label()),
+                    )
+                },
+                |rate| rate.label(),
+            );
+            let response = egui::ComboBox::from_id_salt("export_fps")
+                .selected_text(label)
+                .show_choices(ui, |ui| {
+                    if ui
+                        .selectable_label(o.frame_rate.is_none(), tr("export-fps-project"))
+                        .clicked()
+                    {
+                        o.frame_rate = None;
+                        custom = false;
+                    }
+                    for rate in FrameRate::PRESETS {
+                        if ui
+                            .selectable_label(o.frame_rate == Some(rate), rate.label())
+                            .clicked()
+                        {
+                            o.frame_rate = Some(rate);
+                            custom = false;
+                        }
+                    }
+                    if ui.selectable_label(custom, tr("export-custom")).clicked() {
+                        custom = true;
+                        o.frame_rate
+                            .get_or_insert(project_rate.unwrap_or(FrameRate::FPS_30));
+                    }
+                });
+            accessible_name(&response.response, &tr("export-fps"));
+        },
     );
-    let response = egui::ComboBox::from_id_salt("export_fps")
-        .selected_text(label)
-        .show_choices(ui, |ui| {
-            if ui
-                .selectable_label(o.frame_rate.is_none(), tr("export-fps-project"))
-                .clicked()
-            {
-                o.frame_rate = None;
-                custom = false;
-            }
-            for rate in FrameRate::PRESETS {
-                if ui
-                    .selectable_label(o.frame_rate == Some(rate), rate.label())
-                    .clicked()
-                {
-                    o.frame_rate = Some(rate);
-                    custom = false;
-                }
-            }
-            if ui.selectable_label(custom, tr("export-custom")).clicked() {
-                custom = true;
-                o.frame_rate
-                    .get_or_insert(project_rate.unwrap_or(FrameRate::FPS_30));
-            }
-        });
-    accessible_name(&response.response, &tr("export-fps"));
-    ui.end_row();
     if custom && let Some(rate) = &mut o.frame_rate {
         for (value, key) in [
             (&mut rate.num, "export-fps-numerator"),
             (&mut rate.den, "export-fps-denominator"),
         ] {
-            ui.label(tr(key));
-            let response = ui.add(egui::DragValue::new(value).range(1..=240_000));
-            accessible_name(&response, &tr(key));
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr(key));
+                },
+                |ui| {
+                    let response = ui.add(egui::DragValue::new(value).range(1..=240_000));
+                    accessible_name(&response, &tr(key));
+                },
+            );
         }
     }
     ui.data_mut(|data| data.insert_temp(id, custom));

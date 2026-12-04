@@ -157,7 +157,7 @@ impl WebcamSetup {
         ui: &mut Ui,
         open: &mut impl FnMut(&str, CameraResolution) -> Webcam,
     ) {
-        ui.vertical(|ui| {
+        crate::ui::direction::vertical(ui, |ui| {
             ui.horizontal(|ui| {
                 let has_cameras = self.has_cameras();
                 let toggle = ui.add_enabled(

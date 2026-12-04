@@ -1,6 +1,7 @@
 //! Preferences remain a draft until all validation and persistence succeed.
 
 use super::widgets::accessible_name;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use crate::{app::EditorApp, preferences::Draft, settings::ThemeChoice};
 use ct_i18n::{Language, tr};
@@ -26,7 +27,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     let busy = app.state.preferences.is_busy();
     let mut apply = false;
     let mut close = false;
-    let modal = Modal::new(Id::new("preferences")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("preferences")).show_mirrored(ctx, |ui| {
         ui.set_width(620.0);
         ui.heading(tr("prefs-title"));
         ui.add_enabled_ui(!busy, |ui| {
@@ -124,4 +125,13 @@ fn general(ui: &mut egui::Ui, draft: &mut Draft) {
         ui.radio_value(&mut draft.theme, ThemeChoice::Light, tr("theme-light"));
         ui.radio_value(&mut draft.theme, ThemeChoice::System, tr("theme-system"));
     });
+    #[cfg(windows)]
+    ui.add_enabled(
+        crate::update_check::configured(),
+        egui::Checkbox::new(
+            &mut draft.auto_check_updates,
+            tr("prefs-auto-check-updates"),
+        ),
+    )
+    .on_disabled_hover_text(tr("updates-unconfigured"));
 }

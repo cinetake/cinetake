@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use crate::ui::widgets::accessible_name;
 use ct_model::Easing;
@@ -112,7 +113,7 @@ pub fn show_window(app: &mut EditorApp, ctx: &Context) {
         .default_width(620.0)
         .open(&mut open)
         .vscroll(true)
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             ui.label(tr("timed-layout-help"));
             let previous_roles = (review.screen, review.camera);
             for id in app.state.selection.clone() {

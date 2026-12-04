@@ -13,7 +13,9 @@ mod profile;
 pub use profile::Profile;
 
 pub use decoder::ProxyDecoder;
-pub use generate::{generate, generate_with_profile};
+pub use generate::{
+    Span, generate, generate_derived, generate_derived_span, generate_with_profile,
+};
 pub use index::ProxyIndex;
 
 pub const MAX_INDEX_BYTES: usize = 32 * 1024 * 1024;

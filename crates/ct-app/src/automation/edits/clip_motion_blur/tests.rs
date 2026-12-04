@@ -63,27 +63,48 @@ fn motion_blur_exact_exposure_camera_slot_and_model_specific_source_guards_prese
         expected.tracks[0].clips[0].effects.motion_blur = Some(MotionBlur {
             exposure: Time(exposure),
             include_camera,
+            include_content: false,
         });
-        set(&mut actual, id, exposure, include_camera).unwrap();
+        set(&mut actual, id, exposure, include_camera, false).unwrap();
         assert_eq!(actual, expected);
         let bytes = serde_json::to_vec(&actual).unwrap();
-        set(&mut actual, id, exposure, include_camera).unwrap();
+        set(&mut actual, id, exposure, include_camera, false).unwrap();
         assert_eq!(serde_json::to_vec(&actual).unwrap(), bytes);
         clear(&mut actual, id).unwrap();
         assert_eq!(actual, original);
         clear(&mut actual, id).unwrap();
         assert_eq!(actual, original);
     }
+    // The optional content flag is part of the complete written configuration.
+    let mut actual = original.clone();
+    set(&mut actual, id, 14_112_000, true, true).unwrap();
+    let mut expected = original.clone();
+    expected.tracks[0].clips[0].effects.motion_blur = Some(MotionBlur {
+        exposure: Time(14_112_000),
+        include_camera: true,
+        include_content: true,
+    });
+    assert_eq!(actual, expected);
+    set(&mut actual, id, 14_112_000, true, false).unwrap();
+    assert!(
+        !actual.tracks[0].clips[0]
+            .effects
+            .motion_blur
+            .unwrap()
+            .include_content,
+        "an absent wire flag writes false"
+    );
     let mut actual = original.clone();
     actual.tracks[0].clips[0].effects.motion_blur = Some(MotionBlur {
         exposure: Time(-1),
         include_camera: true,
+        include_content: false,
     });
     clear(&mut actual, id).unwrap();
     assert_eq!(actual, original);
     for exposure in [-1, MotionBlur::MAX_EXPOSURE.ticks() + 1, i64::MIN, i64::MAX] {
         let mut actual = original.clone();
-        assert!(set(&mut actual, id, exposure, true).is_err());
+        assert!(set(&mut actual, id, exposure, true, true).is_err());
         assert_eq!(actual, original);
     }
     let svg = ct_draw::svg_import::parse_svg(
@@ -102,6 +123,7 @@ fn motion_blur_exact_exposure_camera_slot_and_model_specific_source_guards_prese
                 actual.tracks[0].clips[0].effects.motion_blur = Some(MotionBlur {
                     exposure: Time::ZERO,
                     include_camera: false,
+                    include_content: false,
                 });
                 actual.tracks[0].locked = true;
             }
@@ -123,7 +145,7 @@ fn motion_blur_exact_exposure_camera_slot_and_model_specific_source_guards_prese
             _ => {}
         }
         let before = actual.clone();
-        assert!(set(&mut actual, target, 0, false).is_err());
+        assert!(set(&mut actual, target, 0, false, true).is_err());
         assert!(clear(&mut actual, target).is_err());
         assert_eq!(actual, before, "set/clear guard{reason}");
     }
@@ -134,6 +156,7 @@ fn op(id: ClipId) -> Edit {
         clip: U64(id.0),
         exposure: I64(Time::from_millis(200).ticks()),
         include_camera: true,
+        include_content: false,
     }
 }
 fn history(app: &EditorApp) -> (u64, Option<u64>, Option<u64>, bool) {
@@ -193,6 +216,7 @@ fn motion_blur_focused_batch_retains_one_undo_rollback_noop_and_both_fixedpoint_
         .motion_blur = Some(MotionBlur {
         exposure: Time::from_millis(200),
         include_camera: true,
+        include_content: false,
     });
     assert_eq!(changed, expected);
     assert!(

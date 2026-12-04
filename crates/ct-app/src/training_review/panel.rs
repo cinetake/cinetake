@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::accessible_name;
 use ct_model::training::MAX_WEIGHT;
 use egui::{
@@ -237,7 +238,7 @@ pub fn show_window(app: &mut EditorApp, ctx: &egui::Context) {
         .default_height(650.0)
         .max_height((ctx.content_rect().height() - 120.0).max(240.0))
         .vscroll(true)
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             ui.label(tr("training-help"));
             if review.stale {
                 ui.label(RichText::new(tr("training-stale")).color(Color32::YELLOW));
@@ -380,7 +381,7 @@ pub fn show_window(app: &mut EditorApp, ctx: &egui::Context) {
                     };
                     if draft.questions.iter().any(unmarked) {
                         let shown = matches!(review.selected, Some(Item::Question(i))
-                            if draft.questions.get(i).is_some_and(unmarked));
+                        if draft.questions.get(i).is_some_and(unmarked));
                         if !shown {
                             text(ui, app, &tr("training-needs-correct"));
                         }

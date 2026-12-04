@@ -32,9 +32,11 @@ All members use multi-factor authentication for GitHub and SignPath.
 ## Privacy
 
 Cinetake does not transfer any information to other networked systems unless
-specifically requested by the user or the person installing or operating it. The
-only network access is the optional download of caption models from Hugging Face,
-started by the user in the caption setup.
+specifically requested by the user or the person installing or operating it.
+Network access happens only for the optional download of caption models from
+Hugging Face, started by the user in the caption setup, and for the update check,
+which the user starts from the Help menu or turns on in the preferences (off by
+default). The update check fetches a version file and sends no personal data.
 
 ## Reporting
 

@@ -80,11 +80,15 @@ jobs:
 
       - name: Build the portable package
         shell: pwsh
+        env:
+          # Optional repository variable; unset builds have no update check feed.
+          UPDATE_FEED_URL: ${{ vars.CINETAKE_UPDATE_FEED_URL }}
         run: |
           ./tools/package.ps1 -Version '${{ steps.version.outputs.version }}' `
             -SpeechHelper "$env:BUILD_INPUTS\ct-speech.exe" `
             -SpeechTurboHelper "$env:BUILD_INPUTS\ct-speech-turbo.exe" `
-            -SpeechWordsHelper "$env:BUILD_INPUTS\ct-speech-words.exe"
+            -SpeechWordsHelper "$env:BUILD_INPUTS\ct-speech-words.exe" `
+            -UpdateFeedUrl "$env:UPDATE_FEED_URL"
 
       - name: Build the installer
         shell: pwsh

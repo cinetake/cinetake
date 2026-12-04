@@ -17,6 +17,24 @@ pub fn export_new_file(
     cancel: &AtomicBool,
     progress: impl FnMut(Progress),
 ) -> Result<(), String> {
+    export_new_file_with_masks(
+        project,
+        job,
+        &ct_engine::background_masks::BackgroundMasks::none(),
+        cancel,
+        progress,
+    )
+}
+
+/// [`export_new_file`] with the masks of clips that remove their background; a
+/// visible clip without its mask refuses the export.
+pub fn export_new_file_with_masks(
+    project: &Project,
+    job: &ExportJob,
+    background_masks: &ct_engine::background_masks::BackgroundMasks,
+    cancel: &AtomicBool,
+    progress: impl FnMut(Progress),
+) -> Result<(), String> {
     validate_destination(project, None, &job.path).map_err(|e| e.localized())?;
     if cancel.load(Ordering::Relaxed) {
         return Err(ct_i18n::tr("batch-cancelled"));
@@ -44,8 +62,16 @@ pub fn export_new_file(
         .into_temp_path();
     let mut staged = job.clone();
     staged.path = staging.to_path_buf();
-    ct_engine::export::export(project, &staged, None, cancel, progress)
-        .map_err(localized_export_error)?;
+    ct_engine::export::export_with_background_masks(
+        project,
+        &staged,
+        None,
+        cancel,
+        None,
+        background_masks,
+        progress,
+    )
+    .map_err(localized_export_error)?;
     flush_and_publish(staging, &job.path, cancel, File::sync_all)
 }
 
@@ -95,6 +121,10 @@ pub(crate) fn localized_export_error(error: ct_engine::export::ExportError) -> S
                 path = path.display().to_string()
             )
         }
+        ExportError::BackgroundMaskUnavailable { unavailable } => ct_i18n::tr!(
+            "export-background-mask-unavailable",
+            path = unavailable.source.display().to_string()
+        ),
         error => error.to_string(),
     }
 }
@@ -104,6 +134,9 @@ mod audio_sources_tests;
 
 #[cfg(test)]
 mod audio_scope_tests;
+
+#[cfg(test)]
+mod background_mask_tests;
 
 #[cfg(test)]
 mod commit_tests;

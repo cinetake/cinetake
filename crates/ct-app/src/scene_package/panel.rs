@@ -3,6 +3,7 @@ use super::{
     manifest::{ProvenanceStatus, ReviewState},
 };
 use crate::EditorApp;
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 use egui::{Button, Id, ScrollArea};
 
@@ -28,7 +29,7 @@ pub fn show_window(app: &mut EditorApp, ctx: &egui::Context) {
     // Keep the control row stationary as worker status and outgoing preview grow.
     let area =
         egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 24.0));
-    let response = egui::Modal::new(id).area(area).show(ctx, |ui| {
+    let response = egui::Modal::new(id).area(area).show_mirrored(ctx, |ui| {
         ui.set_width(660.0_f32.min((ctx.content_rect().width() - 44.0).max(260.0)));
         ui.heading(tr("scene-package-title"));
         ui.label(tr("scene-package-private"));
@@ -63,6 +64,10 @@ pub fn show_window(app: &mut EditorApp, ctx: &egui::Context) {
                         && valid
                         && review.ready.is_some()
                         && review.form.reviewed
+                        && review.ready.as_ref().is_some_and(|ready| {
+                            !super::publication::needs_confirmer(ready)
+                                || !review.form.assertion_name.trim().is_empty()
+                        })
                         && review.form.destination.is_some()
                         && review.published.is_none(),
                     Button::new(tr("scene-package-publish")),
@@ -267,12 +272,14 @@ pub fn show_window(app: &mut EditorApp, ctx: &egui::Context) {
                     ui.collapsing(tr("scene-package-declarations"), |ui| {
                         ui.label(tr("scene-package-provenance-note"));
                         if let Some(ready) = &review.ready
-                            && !ready.presentation.synthetic_reasons.is_empty()
+                            && super::publication::needs_confirmer(ready)
                         {
-                            ui.label(ct_i18n::tr!(
-                                "export-marking-found",
-                                reasons = ready.presentation.synthetic_reasons.join(", ")
-                            ));
+                            if !ready.presentation.synthetic_reasons.is_empty() {
+                                ui.label(ct_i18n::tr!(
+                                    "export-marking-found",
+                                    reasons = ready.presentation.synthetic_reasons.join(", ")
+                                ));
+                            }
                         } else {
                             let p = &mut review.form.provenance.status;
                             ui.radio_value(
@@ -321,6 +328,21 @@ pub fn show_window(app: &mut EditorApp, ctx: &egui::Context) {
                             text(ui, "scene-package-reviewer", &mut review.form.reviewer_name);
                         }
                     });
+                    // Outside the folded declarations: the confirmation gates Confirm.
+                    if review
+                        .ready
+                        .as_ref()
+                        .is_some_and(super::publication::needs_confirmer)
+                    {
+                        text(
+                            ui,
+                            "scene-package-confirmer",
+                            &mut review.form.assertion_name,
+                        );
+                        if review.form.assertion_name.trim().is_empty() {
+                            ui.label(tr("scene-package-confirmer-required"));
+                        }
+                    }
                     if review.ready.is_some() {
                         ui.checkbox(&mut review.form.reviewed, tr("scene-package-reviewed"));
                     }

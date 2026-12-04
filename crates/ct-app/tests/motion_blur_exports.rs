@@ -1,4 +1,4 @@
-//! Generated transform-only exposure through real preview/export publishers.
+//! Generated transform and content exposure through real preview/export publishers.
 #[path = "motion_blur_exports/delivery.rs"]
 mod delivery;
 #[path = "motion_blur_exports/fixture.rs"]
@@ -157,5 +157,26 @@ fn retimed_nested_group_holds_center_picture_and_uses_its_local_transform_clock(
         (ms(2250), ms(2350)),
         20,
         vec![expected(0, [28, 0, 0]), expected(12, [0, 0, 28])],
+    );
+}
+
+#[test]
+fn content_exposure_of_group_interior_motion_matches_across_preview_and_exports() {
+    // Prerequisite: transform sampling of the static group stays sharp, so every
+    // trail below comes from re-evaluating the group's animated content.
+    let gpu = ct_render::headless_device().unwrap();
+    let transform_only = content_group_project(false);
+    let mut plain = transform_only.clone();
+    plain.timeline.tracks[0].clips[0].effects.motion_blur = None;
+    same(
+        &preview(&transform_only, ms(1000), &gpu),
+        &preview(&plain, ms(1000), &gpu),
+        "transform sampling ignores interior motion",
+    );
+    exact_routes(
+        content_group_project(true),
+        (ms(1000), ms(1200)),
+        10,
+        vec![expected(0, [28, 0, 0]), expected(12, [28, 0, 0])],
     );
 }

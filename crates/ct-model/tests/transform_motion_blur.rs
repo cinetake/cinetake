@@ -13,6 +13,7 @@ fn effect(ticks: i64) -> MotionBlur {
     MotionBlur {
         exposure: Time(ticks),
         include_camera: false,
+        include_content: false,
     }
 }
 fn color(start: i64, duration: i64) -> Clip {
@@ -59,6 +60,7 @@ fn effect_roundtrip_keeps_exact_tick_exposure_including_zero_and_maximum() {
             motion_blur: Some(MotionBlur {
                 exposure,
                 include_camera: false,
+                include_content: false,
             }),
             ..Default::default()
         };
@@ -117,6 +119,7 @@ fn invalid_exposure_is_rejected_by_save_load_and_timeline_validation() {
         selected(&mut p, id).effects.motion_blur = Some(MotionBlur {
             exposure,
             include_camera: false,
+            include_content: false,
         });
         assert!(
             p.to_json(None).is_err(),
@@ -385,6 +388,7 @@ fn retimed_positive_child_blur_retains_its_owner_atomically_but_zero_is_flattena
         selected(&mut p, id).effects.motion_blur = Some(MotionBlur {
             exposure,
             include_camera: false,
+            include_content: false,
         });
         let wrapper = p.timeline.group_clips(&[id]).unwrap();
         p.timeline
@@ -423,6 +427,7 @@ fn trimming_a_blurred_child_during_ungroup_retains_its_sampling_boundary() {
         selected(&mut p, id).effects.motion_blur = Some(MotionBlur {
             exposure,
             include_camera: false,
+            include_content: false,
         });
         let wrapper = p.timeline.group_clips(&[id]).unwrap();
         p.timeline.trim_start(wrapper, s(3)).unwrap();

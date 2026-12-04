@@ -137,6 +137,7 @@ impl Fixture {
         moving.effects.motion_blur = Some(MotionBlur {
             exposure: ms(900),
             include_camera: false,
+            include_content: false,
         });
         project.timeline.insert_clip(0, moving).unwrap();
         project.timeline.add_marker(ms(1000), "Spectrum & motion");

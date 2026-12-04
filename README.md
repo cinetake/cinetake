@@ -11,7 +11,8 @@ and cursor effects, and export to common video formats, HTML players and SCORM 1
 - Native Rust application (egui + wgpu) with GPU-accelerated preview and export
 - FFmpeg for decoding and encoding, including NVENC, AMF and Quick Sync hardware encoders
 - Local caption generation with Whisper models, no cloud service
-- User interface in 14 languages
+- User interface in 18 languages, including Arabic, Hebrew and Persian with a
+  right-to-left layout, and Hindi
 - No account, no telemetry, works offline
 
 ![Cinetake editor with media bin, preview, caption lane and multitrack timeline](docs/screenshots/editor.png)
@@ -67,8 +68,17 @@ and the export, using the bundled sample project. Further guides:
 ## Privacy
 
 Cinetake does not transfer any information to other networked systems unless
-specifically requested by the user. The only network access is the optional
-download of caption models from Hugging Face, started by you in the caption setup.
+specifically requested by the user. Network access happens only in two cases:
+
+- the optional download of caption models from Hugging Face, started by you in
+  the caption setup
+- the update check: **Help → Check for Updates**, or once at startup if you turn
+  on **Preferences → General → Automatically check for updates at startup**
+  (off by default). It downloads a small version file from the release feed and
+  sends no personal data: no version, system details, cookies or identifiers.
+  Like any web request, it reveals your IP address to the feed's server.
+  Builds without a configured feed never connect.
+
 Links to other websites open in your browser only when you click them.
 
 ## Building from source (Windows)
@@ -89,6 +99,18 @@ The wrapper runs Cargo with `.cargo/windows.toml`, which selects the local FFmpe
 SDK; an existing `FFMPEG_DIR` takes precedence. The portable package and the
 installer are built by `tools/package.ps1` and `tools/installer.ps1`; the release
 workflow in `.github/workflows` shows the complete sequence.
+
+The update check reads the feed URL passed to `tools/package.ps1 -UpdateFeedUrl`
+(in the release workflow: the repository variable `CINETAKE_UPDATE_FEED_URL`).
+Serve it over HTTPS as a direct HTTP 200 response (no redirect) of at most 8 KiB,
+once the download page is live:
+
+```json
+{ "version": "1.0.1", "release_url": "https://example.org/cinetake/releases/1.0.1" }
+```
+
+`version` is a semantic version without a leading `v`; `release_url` is HTTPS
+without port or credentials. Stable builds are only offered stable versions.
 
 Tests and checks:
 

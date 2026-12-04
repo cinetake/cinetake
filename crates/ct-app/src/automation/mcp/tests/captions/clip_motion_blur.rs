@@ -44,6 +44,7 @@ fn setting(clip: U64, exposure: i64, include_camera: bool) -> Command {
             clip,
             exposure: I64(exposure),
             include_camera,
+            include_content: false,
         }],
     }
 }
@@ -80,7 +81,8 @@ fn stored(page: &Inspection, clip: U64, expected: Option<(i64, bool)>) {
             value,
             &ClipMotionBlur::Saved {
                 exposure: I64(exposure),
-                include_camera
+                include_camera,
+                include_content: false
             }
         );
     } else {
@@ -202,6 +204,7 @@ fn actual_mcp_motion_blur_exact_ticks_some_zero_read_retry_clear_undo_reopen_and
     zero_model.timeline.tracks[0].clips[0].effects.motion_blur = Some(MotionBlur {
         exposure: Time::ZERO,
         include_camera: false,
+        include_content: false,
     });
     assert_eq!(
         f.app.root_project(),
@@ -223,6 +226,7 @@ fn actual_mcp_motion_blur_exact_ticks_some_zero_read_retry_clear_undo_reopen_and
     reference.timeline.tracks[0].clips[0].effects.motion_blur = Some(MotionBlur {
         exposure: Time::from_ticks(EXPOSURE),
         include_camera: true,
+        include_content: false,
     });
     assert_eq!(
         f.app.root_project(),

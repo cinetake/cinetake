@@ -22,6 +22,10 @@ fn main() {
                 .init();
             std::process::exit(ct_app::cli::run_export(&args[1..]));
         }
+        // Developer command for the word-timing acceptance tools; read-only.
+        Some(ct_app::cli::word_timing::SUBCOMMAND) => {
+            std::process::exit(ct_app::cli::word_timing::run(&args[1..]));
+        }
         Some("--help" | "-h") | None => {
             println!(
                 "{}\n\n{}\n\n--mcp\n  Serve local automation over MCP stdio (2025-11-25).\n  Requires an explicitly enabled app session and CT_AUTOMATION_PIPE / CT_AUTOMATION_TOKEN in the child environment.",

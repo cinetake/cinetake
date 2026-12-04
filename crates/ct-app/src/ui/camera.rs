@@ -1,4 +1,5 @@
 //! Composition camera controls use the focused timeline's clock, independently of clips.
+use crate::ui::direction::GridExt as _;
 use crate::{app::EditorApp, theme::Palette, ui::widgets::accessible_name};
 use ct_i18n::tr;
 use ct_model::{
@@ -114,56 +115,64 @@ fn show(ui: &mut Ui, app: &mut EditorApp, palette: &Palette) {
     let time = app.state.playhead;
     let camera = app.project().timeline.camera.as_ref().unwrap().clone();
     let sampled = camera.at(time);
-    Grid::new("camera_values").num_columns(2).show(ui, |ui| {
-        for (index, key) in ["camera-center-x", "camera-center-y", "camera-zoom"]
-            .into_iter()
-            .enumerate()
-        {
-            ui.label(tr(key));
-            let mut value = if index == 2 {
-                100.0 / sampled.extent
-            } else {
-                sampled.center[index] * 100.0
-            };
-            let range = if index == 2 {
-                100.0..=2000.0
-            } else {
-                sampled.extent * 50.0..=100.0 - sampled.extent * 50.0
-            };
-            let response = ui.add_enabled(
-                !app.is_focused_scope_locked(),
-                DragValue::new(&mut value)
-                    .range(range)
-                    .clamp_existing_to_range(false)
-                    .speed(0.25)
-                    .max_decimals(2)
-                    .suffix(tr("camera-percent-suffix")),
-            );
-            accessible_name(&response, &tr(key));
-            if response.drag_started() {
-                app.finish_live_edit();
-                app.player.pause();
+    Grid::new("camera_values")
+        .num_columns(2)
+        .show_in_direction(ui, |ui| {
+            for (index, key) in ["camera-center-x", "camera-center-y", "camera-zoom"]
+                .into_iter()
+                .enumerate()
+            {
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        ui.label(tr(key));
+                    },
+                    |ui| {
+                        let mut value = if index == 2 {
+                            100.0 / sampled.extent
+                        } else {
+                            sampled.center[index] * 100.0
+                        };
+                        let range = if index == 2 {
+                            100.0..=2000.0
+                        } else {
+                            sampled.extent * 50.0..=100.0 - sampled.extent * 50.0
+                        };
+                        let response = ui.add_enabled(
+                            !app.is_focused_scope_locked(),
+                            DragValue::new(&mut value)
+                                .range(range)
+                                .clamp_existing_to_range(false)
+                                .speed(0.25)
+                                .max_decimals(2)
+                                .suffix(tr("camera-percent-suffix")),
+                        );
+                        accessible_name(&response, &tr(key));
+                        if response.drag_started() {
+                            app.finish_live_edit();
+                            app.player.pause();
+                        }
+                        if response.changed() {
+                            let mut view = app
+                                .project_before_control_edit(response.id)
+                                .timeline
+                                .camera
+                                .as_ref()
+                                .map_or(sampled, |camera| camera.at(time));
+                            if index == 2 {
+                                view.extent = 100.0 / value;
+                            } else {
+                                view.center[index] = value / 100.0;
+                            }
+                            set_view(app, response.id, time, view);
+                        }
+                        if response.drag_stopped() || response.lost_focus() {
+                            app.finish_live_edit();
+                        }
+                    },
+                );
             }
-            if response.changed() {
-                let mut view = app
-                    .project_before_control_edit(response.id)
-                    .timeline
-                    .camera
-                    .as_ref()
-                    .map_or(sampled, |camera| camera.at(time));
-                if index == 2 {
-                    view.extent = 100.0 / value;
-                } else {
-                    view.center[index] = value / 100.0;
-                }
-                set_view(app, response.id, time, view);
-            }
-            if response.drag_stopped() || response.lost_focus() {
-                app.finish_live_edit();
-            }
-            ui.end_row();
-        }
-    });
+        });
     ui.horizontal(|ui| {
         for (command, glyph) in [
             (Command::PreviousKey, icon::CARET_LEFT),

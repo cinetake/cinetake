@@ -9,12 +9,9 @@ use std::time::Duration;
 
 use super::{Repaint, backend};
 use crate::EditorApp;
+use crate::model_fetch::{Failure, Pin, Publisher, Request};
 
-#[cfg(windows)]
-mod http;
 mod panel;
-#[cfg(windows)]
-mod transfer;
 pub(super) use panel::show;
 
 const DIRECTORY: &str = "caption-models-small-q8";
@@ -24,18 +21,36 @@ const MODEL_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/53
 const VAD_URL: &str = "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin?download=true";
 
 #[derive(Clone)]
-struct Pin {
-    name: &'static str,
-    url: String,
-    bytes: u64,
-    sha: String,
-}
-
-#[derive(Clone)]
 struct Plan {
     pins: [Pin; 2],
     #[cfg(all(test, windows))]
     loopback: bool,
+}
+
+impl Plan {
+    fn request(&self) -> Request<'_> {
+        Request {
+            directory: DIRECTORY,
+            stage_prefix: ".ct-caption-models-",
+            user_agent: "CaptionModelSetup/1",
+            publisher: Publisher::HuggingFace,
+            pins: &self.pins,
+            #[cfg(all(test, windows))]
+            loopback: self.loopback,
+            #[cfg(all(test, not(windows)))]
+            loopback: false,
+        }
+    }
+}
+
+#[cfg(all(test, windows))]
+mod http {
+    pub(super) fn parse_url(
+        text: &str,
+        plan: &super::Plan,
+    ) -> std::io::Result<crate::win_http::Url> {
+        crate::model_fetch::parse_url(text, &plan.request())
+    }
 }
 
 impl Default for Plan {
@@ -77,18 +92,6 @@ enum Status {
 struct Pair {
     model: PathBuf,
     vad: PathBuf,
-}
-
-#[derive(Debug)]
-enum Failure {
-    Cancelled,
-    Other(String),
-}
-
-impl From<std::io::Error> for Failure {
-    fn from(error: std::io::Error) -> Self {
-        Self::Other(error.to_string().chars().take(512).collect())
-    }
 }
 
 struct Job {
@@ -134,7 +137,17 @@ impl Setup {
             .name("ct-caption-model-download".into())
             .spawn(move || {
                 #[cfg(windows)]
-                let result = transfer::download(&parent, &plan, &signal, &progress, &repaint);
+                let result = crate::model_fetch::download(
+                    &parent,
+                    &plan.request(),
+                    &signal,
+                    &progress,
+                    &*repaint,
+                )
+                .map(|folder| Pair {
+                    model: folder.join(plan.pins[0].name),
+                    vad: folder.join(plan.pins[1].name),
+                });
                 #[cfg(not(windows))]
                 let result = {
                     let _ = (parent, plan, signal, progress);

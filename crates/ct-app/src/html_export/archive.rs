@@ -79,17 +79,22 @@ fn write_scorm(
         .compression_method(CompressionMethod::Stored)
         .large_file(false);
     let mut writer = ZipWriter::new(&mut bounded);
-    for (name, content) in [
-        ("imsmanifest.xml", scorm_document.manifest.as_str()),
-        ("index.html", documents.html.as_str()),
-    ]
-    .into_iter()
-    .chain(scorm::ASSETS)
-    .chain(scorm::SCHEMAS)
+    let controls = scorm_document
+        .controls
+        .iter()
+        .flat_map(|controls| controls.entries());
+    for (name, content) in std::iter::once(("imsmanifest.xml", scorm_document.manifest.as_bytes()))
+        .chain(controls)
+        .chain(std::iter::once(("index.html", documents.html.as_bytes())))
+        .chain(
+            scorm::ASSETS
+                .into_iter()
+                .map(|(name, text)| (name, text.as_bytes())),
+        )
     {
         publish::check_cancel(cancel)?;
         writer.start_file(name, options)?;
-        writer.write_all(content.as_bytes())?;
+        writer.write_all(content)?;
     }
     writer.start_file("video.mp4", options)?;
     struct HashReader<'a> {

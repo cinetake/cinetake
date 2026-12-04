@@ -202,15 +202,20 @@ fn review(app: &EditorApp, batch: &jobs::Batch) -> panel::OutgoingReview {
             })
         })
         .collect();
+    let declaration_error = jobs::check_declarations(&app.takes.form)
+        .err()
+        .map(|problem| ct_i18n::tr(problem.message_key()));
     panel::OutgoingReview {
         id: batch.plan.sequence,
         based_on_package: batch.plan.based_on.package_id.clone(),
         project_ref: batch.plan.based_on.project_ref.clone(),
         revision: batch.plan.based_on.revision.clone(),
         takes,
-        can_confirm: !app.takes.dirty_declarations
+        can_confirm: declaration_error.is_none()
+            && !app.takes.dirty_declarations
             && app.takes.stamp.as_ref().is_some_and(|s| s.current(app)),
         warning: Some(ct_i18n::tr("take-session-mixed-formats")),
+        declaration_error,
     }
 }
 fn hex(bytes: [u8; 32]) -> String {

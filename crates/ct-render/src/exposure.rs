@@ -1,4 +1,5 @@
-//! Equal-weight exposure of one rendered premultiplied center-time picture.
+//! Equal-weight exposure of rendered premultiplied pictures (one per sample, or
+//! one shared center-time picture).
 use crate::{EXPOSURE_SAMPLES, ExposureTransform, FORMAT, RenderTarget};
 use wgpu::util::DeviceExt;
 
@@ -12,34 +13,7 @@ impl ExposureRenderer {
     pub(crate) fn new(device: &wgpu::Device) -> Self {
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("exposure layout"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: wgpu::BufferSize::new((EXPOSURE_SAMPLES * 48) as u64),
-                    },
-                    count: None,
-                },
-            ],
+            entries: &layout_entries(),
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("exposure"),
@@ -95,7 +69,7 @@ impl ExposureRenderer {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        source: &RenderTarget,
+        sources: [&RenderTarget; EXPOSURE_SAMPLES],
         target: &RenderTarget,
         transforms: &[ExposureTransform; EXPOSURE_SAMPLES],
     ) {
@@ -111,7 +85,7 @@ impl ExposureRenderer {
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&source.view),
+                    resource: wgpu::BindingResource::TextureView(&sources[0].view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -120,6 +94,38 @@ impl ExposureRenderer {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::TextureView(&sources[1].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&sources[2].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&sources[3].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::TextureView(&sources[4].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(&sources[5].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::TextureView(&sources[6].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: wgpu::BindingResource::TextureView(&sources[7].view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(&sources[8].view),
                 },
             ],
         });
@@ -149,6 +155,46 @@ impl ExposureRenderer {
         }
         queue.submit([encoder.finish()]);
     }
+}
+
+fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 11] {
+    let texture = |binding| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
+    };
+    [
+        texture(0),
+        wgpu::BindGroupLayoutEntry {
+            binding: 1,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        },
+        wgpu::BindGroupLayoutEntry {
+            binding: 2,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: wgpu::BufferSize::new((EXPOSURE_SAMPLES * 48) as u64),
+            },
+            count: None,
+        },
+        texture(3),
+        texture(4),
+        texture(5),
+        texture(6),
+        texture(7),
+        texture(8),
+        texture(9),
+        texture(10),
+    ]
 }
 
 fn inverse_uniform(transform: ExposureTransform) -> [[f32; 4]; 3] {

@@ -1,5 +1,6 @@
 //! A draft composition preview followed by one post-recording layout command.
 
+use crate::ui::direction::ShowMirrored as _;
 use ct_engine::composition::{SceneOptions, build_scene_with_options, scale_scene};
 use ct_engine::scene_cache::SceneCache;
 use ct_i18n::tr;
@@ -67,7 +68,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     };
     let mut apply = false;
     let mut skip = false;
-    let modal = Modal::new(Id::new("quick-layout")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("quick-layout")).show_mirrored(ctx, |ui| {
         ui.set_width(540.0_f32.min(ctx.content_rect().width() - 40.0));
         ui.heading(tr("quick-layout-title"));
         ui.label(tr("quick-layout-description"));

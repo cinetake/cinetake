@@ -153,6 +153,7 @@ pub fn controls_flow() {
         mutable_clip(&mut expected, id).effects.motion_blur = Some(ct_model::effects::MotionBlur {
             exposure: Time::from_millis(20),
             include_camera: false,
+            include_content: false,
         });
         assert_eq!(added, expected, "drawer changes only the selected effect");
         assert_history(&mut h, Action::Undo, &before);
@@ -324,6 +325,9 @@ pub(super) mod owners;
 
 #[path = "motion_blur/camera.rs"]
 pub(super) mod camera;
+
+#[path = "motion_blur/content.rs"]
+pub(super) mod content;
 
 #[path = "motion_blur/camera_blur_transition.rs"]
 mod camera_blur_transition;

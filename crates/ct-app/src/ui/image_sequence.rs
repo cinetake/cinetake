@@ -1,5 +1,7 @@
 use crate::app::EditorApp;
 use crate::image_sequence_import::{self as import, valid_rate};
+use crate::ui::direction::GridExt as _;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use crate::ui::widgets::accessible_name;
 use ct_i18n::tr;
@@ -13,7 +15,7 @@ pub fn show(ctx: &egui::Context, app: &mut EditorApp) {
         return;
     };
     let (mut first, mut folder, mut start, mut cancel) = (None, None, false, false);
-    let modal = egui::Modal::new(egui::Id::new("image-sequence-import")).show(ctx, |ui| {
+    let modal = egui::Modal::new(egui::Id::new("image-sequence-import")).show_mirrored(ctx, |ui| {
         ui.set_width(520.0);
         ui.heading(tr("sequence-title"));
         ui.label(tr("sequence-description"));
@@ -45,34 +47,56 @@ pub fn show(ctx: &egui::Context, app: &mut EditorApp) {
             egui::Grid::new("sequence-fields")
                 .num_columns(2)
                 .spacing([12.0, 8.0])
-                .show(ui, |ui| {
-                    ui.label(tr("sequence-name"));
-                    let response = ui.text_edit_singleline(&mut draft.name);
-                    accessible_name(&response, &tr("sequence-name"));
-                    ui.end_row();
-                    ui.label(tr("sequence-rate"));
-                    let response = ComboBox::from_id_salt("sequence-rate")
-                        .selected_text(draft.frame_rate.label())
-                        .show_choices(ui, |ui| {
-                            for rate in FrameRate::PRESETS {
-                                ui.selectable_value(&mut draft.frame_rate, rate, rate.label());
-                            }
-                        })
-                        .response;
-                    accessible_name(&response, &tr("sequence-rate"));
-                    ui.end_row();
+                .show_in_direction(ui, |ui| {
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("sequence-name"));
+                        },
+                        |ui| {
+                            let response = ui.text_edit_singleline(&mut draft.name);
+                            accessible_name(&response, &tr("sequence-name"));
+                        },
+                    );
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("sequence-rate"));
+                        },
+                        |ui| {
+                            let response = ComboBox::from_id_salt("sequence-rate")
+                                .selected_text(draft.frame_rate.label())
+                                .show_choices(ui, |ui| {
+                                    for rate in FrameRate::PRESETS {
+                                        ui.selectable_value(
+                                            &mut draft.frame_rate,
+                                            rate,
+                                            rate.label(),
+                                        );
+                                    }
+                                })
+                                .response;
+                            accessible_name(&response, &tr("sequence-rate"));
+                        },
+                    );
                     for (key, value) in [
                         ("sequence-rate-num", &mut draft.frame_rate.num),
                         ("sequence-rate-den", &mut draft.frame_rate.den),
                     ] {
-                        ui.label(tr(key));
-                        let response = ui.add(
-                            DragValue::new(value)
-                                .range(1..=i32::MAX as u32)
-                                .clamp_existing_to_range(false),
+                        crate::ui::direction::cells(
+                            ui,
+                            |ui| {
+                                ui.label(tr(key));
+                            },
+                            |ui| {
+                                let response = ui.add(
+                                    DragValue::new(value)
+                                        .range(1..=i32::MAX as u32)
+                                        .clamp_existing_to_range(false),
+                                );
+                                accessible_name(&response, &tr(key));
+                            },
                         );
-                        accessible_name(&response, &tr(key));
-                        ui.end_row();
                     }
                 });
             if !valid_rate(draft.frame_rate) {

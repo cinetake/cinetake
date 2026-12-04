@@ -9,6 +9,7 @@ pub(super) fn inspect(clip: &Clip) -> ClipMotionBlur {
         .map_or(ClipMotionBlur::None {}, |saved| ClipMotionBlur::Saved {
             exposure: I64(saved.exposure.ticks()),
             include_camera: saved.include_camera,
+            include_content: saved.include_content,
         })
 }
 

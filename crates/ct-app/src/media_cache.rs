@@ -92,6 +92,15 @@ enum Asset {
         stream: usize,
         buckets: u32,
     },
+    /// A background removal mask of the pictures shown during `start..end`: a
+    /// derived indexed video in the proxy bundle format.
+    BackgroundMask {
+        stream: usize,
+        /// SHA-256 of the model that computed it.
+        model: [u8; 32],
+        start: Time,
+        end: Time,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hash)]

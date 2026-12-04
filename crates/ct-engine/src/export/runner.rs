@@ -41,7 +41,35 @@ pub fn export(
     cancel: &AtomicBool,
     progress: impl FnMut(Progress),
 ) -> Result<(), ExportError> {
-    export_resolved(project, job, gpu, cancel, None, progress)
+    export_resolved(project, job, gpu, cancel, None, None, progress)
+}
+
+/// Runs the exporter with the masks of clips that remove their background, and
+/// optionally a captured chapter list as [`export_with_chapters`] does. A visible clip
+/// whose mask is missing or unreadable refuses the export
+/// ([`ExportError::BackgroundMaskUnavailable`]); without this entry point every such
+/// clip does.
+pub fn export_with_background_masks(
+    project: &Project,
+    job: &ExportJob,
+    gpu: Option<&GpuContext>,
+    cancel: &AtomicBool,
+    chapter_list: Option<&[Chapter]>,
+    background_masks: &crate::background_masks::BackgroundMasks,
+    progress: impl FnMut(Progress),
+) -> Result<(), ExportError> {
+    if let Some(chapters) = chapter_list {
+        validate_captured_chapters(job, chapters)?;
+    }
+    export_resolved(
+        project,
+        job,
+        gpu,
+        cancel,
+        chapter_list,
+        Some(background_masks),
+        progress,
+    )
 }
 
 /// Runs the ordinary exporter with a captured, already localized chapter list.
@@ -57,7 +85,15 @@ pub fn export_with_chapters(
     progress: impl FnMut(Progress),
 ) -> Result<(), ExportError> {
     validate_captured_chapters(job, chapter_list)?;
-    export_resolved(project, job, gpu, cancel, Some(chapter_list), progress)
+    export_resolved(
+        project,
+        job,
+        gpu,
+        cancel,
+        Some(chapter_list),
+        None,
+        progress,
+    )
 }
 
 fn validate_captured_chapters(job: &ExportJob, chapters: &[Chapter]) -> Result<(), ExportError> {
@@ -85,6 +121,7 @@ fn export_resolved(
     gpu: Option<&GpuContext>,
     cancel: &AtomicBool,
     captured_chapters: Option<&[Chapter]>,
+    background_masks: Option<&crate::background_masks::BackgroundMasks>,
     mut progress: impl FnMut(Progress),
 ) -> Result<(), ExportError> {
     validate(job)?;
@@ -161,6 +198,7 @@ fn export_resolved(
                 chapters: &[],
                 movie_timescale,
                 metadata: &[],
+                background_masks,
             },
             frames,
             |p| {
@@ -190,6 +228,7 @@ fn export_resolved(
             chapters: chapter_list,
             movie_timescale,
             metadata: &metadata,
+            background_masks,
         },
         frames,
         |p| {

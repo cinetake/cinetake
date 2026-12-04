@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::direction::GridExt as _;
 use ct_i18n::tr;
 use egui::{DragValue, RichText, Ui};
 
@@ -10,24 +11,44 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
     ui.label(RichText::new(tr("silence-source-hint")).small());
     egui::Grid::new("silence_settings")
         .num_columns(2)
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             let settings = &mut app.silence_review.settings;
-            ui.label(tr("silence-threshold"));
-            let response = ui.add(
-                DragValue::new(&mut settings.threshold_db)
-                    .range(-120.0..=0.0)
-                    .speed(0.5),
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr("silence-threshold"));
+                },
+                |ui| {
+                    let response = ui.add(
+                        DragValue::new(&mut settings.threshold_db)
+                            .range(-120.0..=0.0)
+                            .speed(0.5),
+                    );
+                    crate::ui::widgets::accessible_name(&response, &tr("silence-threshold"));
+                },
             );
-            crate::ui::widgets::accessible_name(&response, &tr("silence-threshold"));
-            ui.end_row();
-            ui.label(tr("silence-minimum"));
-            let response = ui.add(DragValue::new(&mut settings.minimum_ms).range(10..=60_000));
-            crate::ui::widgets::accessible_name(&response, &tr("silence-minimum"));
-            ui.end_row();
-            ui.label(tr("silence-padding"));
-            let response = ui.add(DragValue::new(&mut settings.padding_ms).range(0..=10_000));
-            crate::ui::widgets::accessible_name(&response, &tr("silence-padding"));
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr("silence-minimum"));
+                },
+                |ui| {
+                    let response =
+                        ui.add(DragValue::new(&mut settings.minimum_ms).range(10..=60_000));
+                    crate::ui::widgets::accessible_name(&response, &tr("silence-minimum"));
+                },
+            );
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr("silence-padding"));
+                },
+                |ui| {
+                    let response =
+                        ui.add(DragValue::new(&mut settings.padding_ms).range(0..=10_000));
+                    crate::ui::widgets::accessible_name(&response, &tr("silence-padding"));
+                },
+            );
         });
     update(app, &ctx);
     ui.horizontal_wrapped(|ui| {

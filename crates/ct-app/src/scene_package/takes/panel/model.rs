@@ -127,6 +127,8 @@ pub(crate) struct OutgoingReview {
     pub takes: Vec<OutgoingTake>,
     pub can_confirm: bool,
     pub warning: Option<String>,
+    /// Why the declarations cannot be written as they stand; confirmation waits.
+    pub declaration_error: Option<String>,
 }
 #[derive(Clone, Debug)]
 pub(crate) struct OutgoingTake {

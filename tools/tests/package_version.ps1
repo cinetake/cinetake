@@ -82,6 +82,9 @@ try {
             $result = Get-Content -LiteralPath (Join-Path $case 'result.json') -Raw | ConvertFrom-Json
             Write-Host ($mode + ': ' + ($result | ConvertTo-Json -Depth 4 -Compress))
             Assert-Case ($result.BuildCalls -eq 1) 'The mocked current build was not reached exactly once.'
+            $expectedFeed = if ($mode -eq 'no-output') { $null } else { 'https://release.example.com/cinetake/windows.json' }
+            Assert-Case ($result.BuildVersion -eq '0.0.0-version-probe' -and $result.BuildFeed -eq $expectedFeed) 'Cargo did not receive the selected package version and feed.'
+            Assert-Case ($result.RestoredVersion -eq 'fixture-original-version' -and $result.RestoredFeed -eq 'fixture-original-feed') 'Packaging did not restore the caller update environment.'
             $targetIndex = [Array]::IndexOf([object[]]$result.BuildArguments, '--target')
             $dirIndex = [Array]::IndexOf([object[]]$result.BuildArguments, '--target-dir')
             Assert-Case ($targetIndex -ge 0 -and $result.BuildArguments[$targetIndex + 1] -eq 'x86_64-pc-windows-msvc') 'The package did not select the explicit Windows x64 target.'

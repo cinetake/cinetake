@@ -471,7 +471,9 @@ impl Services {
                 let path = g.path.clone();
                 let id = self.id()?;
                 let outlook = crate::export_marking::Outlook::of(&project, prepared.render_job());
-                let run = ExportRun::launch_project(ctx, path, project, prepared)
+                // Automation exports have no masks: clips that remove their
+                // background refuse the export rather than showing it.
+                let run = ExportRun::launch_project(ctx, path, project, prepared, Vec::new())
                     .map_err(|_| fail("could not start export worker"))?;
                 let said = outlook.said();
                 self.marking_notice = (!said.is_empty()).then(|| {

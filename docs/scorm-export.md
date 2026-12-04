@@ -3,10 +3,13 @@
 **SCORM 1.2 (Preview)** exports one SCO—a single launchable learning unit—for an
 LMS. It reuses the HTML player's video, captions, questions and navigation
 hotspots. This is a development interoperability preview, not a certification or
-a claim of compatibility with a particular LMS. The four SCORM 1.2 XML
-schema/control files are bundled unchanged; formal conformance certification is
-not claimed. Moodle 5.3 and ILIAS 10.13 imported and tracked a package in a local
-test. SCORM 2004 and xAPI are not supported.
+a claim of compatibility with a particular LMS. Supporting XML schema/control
+files are not bundled; formal conformance is not claimed. Once approved files
+are installed, every SCORM export carries them at the package root and declares
+them in the manifest; see
+[the control slot](../crates/ct-app/src/html_export/scorm_controls/README.md).
+Moodle 5.3 and ILIAS 10.13 imported and tracked a package without them in a
+local test. SCORM 2004 and xAPI are not supported.
 
 ## Export
 
@@ -23,10 +26,8 @@ SCORM:
 cinetake-cli export lesson.ctproj lesson-scorm.zip --delivery scorm12 --software --captions soft
 ```
 
-The ZIP contains a root `imsmanifest.xml`, `index.html`, the rendered video,
-local player/training/LMS adapter assets and the SCORM 1.2 schema files
-`imscp_rootv1p1p2.xsd`, `imsmd_rootv1p2p1.xsd`, `adlcp_rootv1p2.xsd` and
-`ims_xml.xsd`, which the manifest names in `xsi:schemaLocation` (origin in NOTICE). Upload the ZIP through the LMS's course
+The ZIP contains a root `imsmanifest.xml`, `index.html`, the rendered video and
+local player/training/LMS adapter assets. Upload the ZIP through the LMS's course
 import workflow. For local practice, extract it and open `index.html`; without
 an available LMS API, the page clearly reports untracked practice. The ZIP32
 package, including archive metadata, must be smaller than 4 GiB. This profile

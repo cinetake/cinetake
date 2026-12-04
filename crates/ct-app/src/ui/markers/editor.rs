@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::accessible_name;
 use egui::{DragValue, TextEdit};
 
@@ -12,7 +13,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
         .open(&mut open)
         .default_width(420.0)
         .resizable(true)
-        .show(ui.ctx(), |ui| {
+        .show_mirrored(ui.ctx(), |ui| {
             ui.label(tr("marker-clock-hint"));
             ui.horizontal(|ui| {
                 if ui

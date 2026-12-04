@@ -12,7 +12,7 @@ mod stream;
 mod tests;
 
 pub(crate) const MAX_TAKES: usize = 256;
-const MAX_LICENSE: usize = 1024 * 1024;
+pub(super) const MAX_LICENSE: usize = 1024 * 1024;
 const MAX_LICENSES: usize = 16 * 1024 * 1024;
 const MAX_PAYLOAD: u64 = 20 * 1024 * 1024 * 1024;
 

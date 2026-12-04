@@ -1,7 +1,7 @@
 //! Project header: document context, file actions and recording/export shortcuts.
 
 use ct_i18n::tr;
-use egui::{Align, Button, Color32, Frame, Layout, Margin, Panel, RichText, vec2};
+use egui::{Button, Color32, Frame, Margin, Panel, RichText, vec2};
 use egui_phosphor::regular as icon;
 
 use crate::actions::Action;
@@ -19,7 +19,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut EditorApp) {
         )
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
                     let export = Button::new(
                         RichText::new(format!("{}  {}", icon::EXPORT, tr("toolbar-export")))
                             .color(palette.primary_text)
@@ -81,7 +81,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut EditorApp) {
                     action_icon_button(ui, app, Action::OpenProject);
                     action_icon_button(ui, app, Action::ImportMedia);
 
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.with_layout(crate::ui::direction::leading(ui), |ui| {
                         if ui.available_width() > 340.0 {
                             ui.label(RichText::new(ct_brand::APP_NAME).color(palette.text_weak));
                             ui.label(RichText::new("/").color(palette.text_weak));

@@ -2117,6 +2117,8 @@ scene-package-unknown = Proveniência desconhecida
 scene-package-nonsynthetic = Declaro que esta gravação não é sintética
 scene-package-synthetic = Declaro que esta gravação contém conteúdo sintético
 scene-package-declarer = Nome da pessoa declarante
+scene-package-confirmer = Nome da pessoa que confirma as informações sobre IA
+scene-package-confirmer-required = O pacote indica as partes da gravação geradas por IA e quem as confirma. Digite seu nome para criar o pacote.
 scene-package-reason = Código do motivo de conteúdo sintético (letras minúsculas e hífens)
 scene-package-deepfake = Decisão sobre divulgação de deepfake
 scene-package-genai = Decisão sobre divulgação de IA generativa no YouTube
@@ -2232,6 +2234,8 @@ take-session-reviewed = Revisei todas as tomadas de saída, atribuições, vers�
 take-session-rights-note = Estas declarações se aplicam a todas as tomadas renderizadas incluídas. A permissão para redistribuir um arquivo separado é distinta da permissão para editar, renderizar ou publicar suas fontes.
 take-session-redistributable = Permito redistribuir as tomadas renderizadas incluídas como arquivos separados
 take-session-license-limit = A licença UTF8 anexada não deve exceder 1 MiB.
+take-session-declarer-required = Uma declaração de procedência precisa do nome da pessoa declarante.
+take-session-declarations-invalid = Verifique os direitos e a procedência: a licença e a fonte dos direitos não podem estar vazias, o código do motivo usa apenas letras minúsculas, dígitos e hífens, e uma licença anexada não pode estar vazia.
 take-session-provenance = Declarações de procedência da saída
 take-session-unmarked-only = A declaração abaixo se aplica apenas às tomadas sem marcação no arquivo renderizado.
 take-session-provenance-note = O padrão é procedência desconhecida. Nomes, métodos de captura e hashes de arquivos não comprovam a procedência. O aplicativo não autentica suas declarações explícitas.
@@ -2496,6 +2500,9 @@ fx-motion-camera-transition-unavailable = Esta transição de imagem/3D com câm
 fx-motion-exclude-camera = Excluir câmera da composição
 
 fx-motion-camera-blur-note = As transições de desfoque aceitam desfoque da câmera somente se a posição, a escala e a rotação amostradas do clipe permanecerem constantes.
+fx-motion-include-content = Incluir conteúdo animado
+fx-motion-exclude-content = Excluir conteúdo animado
+fx-motion-content-scope = Renderiza o clipe inteiro de novo em cada amostra de exposição: opacidade, corte, cantos, transições simples, cursor, animação de texto e Lottie e movimento dentro de grupos. Os quadros de vídeo continuam sendo a imagem no cursor de reprodução, então o movimento dentro do vídeo não muda. A renderização pode levar até nove vezes mais.
 
 # Explicit offline HTML automation grant.
 automation-grant-html = Escolher destino HTML…
@@ -2646,3 +2653,14 @@ project-import-issue-io-011 = O destino não pode ser usado: ele já existe ou n
 project-import-issue-io-012 = Não foi possível criar a pasta do projeto.
 project-import-issue-limit = O pacote excede um limite desta importação.
 project-import-issue-cancelled = Cancelado.
+
+# Windows application updates
+action-check-for-updates = Verificar atualizações
+prefs-auto-check-updates = Verificar atualizações automaticamente ao iniciar
+updates-checking = Verificando atualizações…
+updates-available = A versão { $version } está disponível.
+updates-open-release = Abrir a página de download
+updates-current = Você está usando a versão mais recente.
+updates-unconfigured = Esta compilação não tem uma fonte de atualizações configurada.
+updates-failed = Não foi possível verificar atualizações. Tente novamente mais tarde.
+updates-available-notice = A versão { $version } está disponível. Abra Ajuda → Verificar atualizações.

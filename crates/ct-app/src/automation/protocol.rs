@@ -955,6 +955,9 @@ pub enum Edit {
         clip: U64,
         exposure: I64,
         include_camera: bool,
+        /// Optional; absent means false (center-time content, transform sampling).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        include_content: bool,
     },
     ClearClipMotionBlur {
         clip: U64,

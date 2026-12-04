@@ -1,5 +1,6 @@
 //! Separate collapsed local-mix controls, appended after the source/batch UI.
 use super::*;
+use crate::ui::direction::GridExt as _;
 use crate::{silence_review::commands::Command, ui::widgets::accessible_name};
 use ct_i18n::tr;
 use egui::{Button, DragValue, RichText, Ui};
@@ -24,31 +25,43 @@ fn contents(ui: &mut Ui, app: &mut EditorApp) {
     ui.label(RichText::new(tr("composition-silence-limits")).small());
     egui::Grid::new("composition_silence_settings")
         .num_columns(2)
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             let settings = &mut app.silence_review.composition.settings;
             for (key, field) in [
                 ("composition-silence-minimum", &mut settings.minimum_ms),
                 ("composition-silence-padding", &mut settings.padding_ms),
             ] {
-                ui.label(tr(key));
-                let response = ui.add(DragValue::new(field).range(
-                    if key == "composition-silence-minimum" {
-                        10..=60_000
-                    } else {
-                        0..=10_000
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        ui.label(tr(key));
                     },
-                ));
-                accessible_name(&response, &tr(key));
-                ui.end_row();
+                    |ui| {
+                        let response = ui.add(DragValue::new(field).range(
+                            if key == "composition-silence-minimum" {
+                                10..=60_000
+                            } else {
+                                0..=10_000
+                            },
+                        ));
+                        accessible_name(&response, &tr(key));
+                    },
+                );
             }
-            ui.label(tr("composition-silence-threshold"));
-            let response = ui.add(
-                DragValue::new(&mut settings.threshold_db)
-                    .range(-120.0..=0.0)
-                    .speed(0.5),
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr("composition-silence-threshold"));
+                },
+                |ui| {
+                    let response = ui.add(
+                        DragValue::new(&mut settings.threshold_db)
+                            .range(-120.0..=0.0)
+                            .speed(0.5),
+                    );
+                    accessible_name(&response, &tr("composition-silence-threshold"));
+                },
             );
-            accessible_name(&response, &tr("composition-silence-threshold"));
-            ui.end_row();
         });
     update(app, ui.ctx());
     ui.horizontal_wrapped(|ui| {

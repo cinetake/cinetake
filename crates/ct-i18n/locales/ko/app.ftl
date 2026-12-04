@@ -2108,6 +2108,8 @@ scene-package-unknown = 출처를 알 수 없음
 scene-package-nonsynthetic = 이 녹화는 합성 콘텐츠가 아니라고 선언합니다
 scene-package-synthetic = 이 녹화에 합성 콘텐츠가 포함되어 있다고 선언합니다
 scene-package-declarer = 선언하는 사용자 이름
+scene-package-confirmer = AI 정보를 확인하는 사람의 이름
+scene-package-confirmer-required = 패키지에는 녹화에서 AI로 생성된 부분과 이를 확인한 사람이 기록됩니다. 패키지를 만들려면 이름을 입력하세요.
 scene-package-reason = 합성 사유 코드(영문 소문자 및 하이픈)
 scene-package-deepfake = 딥페이크 공개 여부 결정
 scene-package-genai = YouTube 생성형 AI 공개 여부 결정
@@ -2223,6 +2225,8 @@ take-session-reviewed = 보낼 모든 테이크, 할당, 버전, 형식과 제 �
 take-session-rights-note = 이 선언은 포함된 모든 렌더링된 테이크에 적용됩니다. 별도 파일로 재배포할 수 있는 권한은 원본을 편집, 렌더링 또는 게시할 수 있는 권한과 다릅니다.
 take-session-redistributable = 포함된 렌더링된 테이크를 별도 파일로 재배포하는 것을 허용합니다
 take-session-license-limit = 첨부한 UTF8 라이선스는 1 MiB를 초과할 수 없습니다.
+take-session-declarer-required = 출처를 선언하려면 선언하는 사용자 이름이 필요합니다.
+take-session-declarations-invalid = 권리와 출처를 확인하세요. 라이선스와 권리의 근거는 비워 둘 수 없고, 사유 코드는 영문 소문자, 숫자, 하이픈만 사용하며, 첨부한 라이선스는 비워 둘 수 없습니다.
 take-session-provenance = 출력물의 출처에 관한 선언
 take-session-unmarked-only = 아래 선언은 렌더링된 파일에 표시 정보가 없는 테이크에만 적용됩니다.
 take-session-provenance-note = 기본값은 출처 불명입니다. 이름, 캡처 방법, 파일 해시는 출처를 입증하지 않습니다. 앱은 사용자가 명시한 선언을 인증하지 않습니다.
@@ -2487,6 +2491,9 @@ fx-motion-camera-transition-unavailable = 카메라가 움직이는 이 화면/3
 fx-motion-exclude-camera = 컴포지션 카메라 제외
 
 fx-motion-camera-blur-note = 블러 전환에서 카메라 블러를 사용하려면 샘플링된 클립의 위치, 배율, 회전이 일정해야 합니다.
+fx-motion-include-content = 애니메이션 콘텐츠 포함
+fx-motion-exclude-content = 애니메이션 콘텐츠 제외
+fx-motion-content-scope = 노출 샘플마다 클립 전체를 다시 그립니다: 불투명도, 자르기, 모서리 고정, 단순 전환, 커서, 텍스트와 Lottie 애니메이션, 그룹 안의 움직임. 동영상 프레임은 재생 헤드 위치의 그림으로 유지되므로 동영상 안의 움직임은 바뀌지 않습니다. 렌더링이 최대 9배 오래 걸릴 수 있습니다.
 
 # Explicit offline HTML automation grant.
 automation-grant-html = HTML 저장 위치 선택…
@@ -2637,3 +2644,14 @@ project-import-issue-io-011 = 대상을 사용할 수 없습니다. 이미 있�
 project-import-issue-io-012 = 프로젝트 폴더를 만들 수 없었습니다.
 project-import-issue-limit = 패키지가 이 가져오기의 한도를 초과합니다.
 project-import-issue-cancelled = 취소되었습니다.
+
+# Windows application updates
+action-check-for-updates = 업데이트 확인
+prefs-auto-check-updates = 시작할 때 자동으로 업데이트 확인
+updates-checking = 업데이트 확인 중…
+updates-available = 버전 { $version }을 사용할 수 있습니다.
+updates-open-release = 다운로드 페이지 열기
+updates-current = 최신 버전을 사용 중입니다.
+updates-unconfigured = 이 빌드에는 업데이트 소스가 설정되어 있지 않습니다.
+updates-failed = 업데이트를 확인할 수 없습니다. 나중에 다시 시도하세요.
+updates-available-notice = 버전 { $version }을 사용할 수 있습니다. 도움말 → 업데이트 확인을 여세요.

@@ -1,4 +1,5 @@
 //! A temporary custom color package review for one ordinary picture clip.
+use crate::ui::direction::ShowMirrored as _;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -177,9 +178,9 @@ fn contains_preview_color(layers: &[Layer], expression: &Arc<str>) -> bool {
                 LayerContent::Composition(scene) => {
                     contains_preview_color(&scene.layers, expression)
                 }
-                LayerContent::Exposure(exposure) => {
-                    contains_preview_color(&exposure.source.layers, expression)
-                }
+                LayerContent::Exposure(exposure) => exposure
+                    .sources()
+                    .any(|source| contains_preview_color(&source.layers, expression)),
                 _ => false,
             }
     })
@@ -244,7 +245,7 @@ pub(crate) fn show_window(app: &mut EditorApp, ctx: &Context) {
         .collapsible(false)
         .vscroll(true)
         .default_width(520.0)
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             let can_import = app
                 .project()
                 .timeline

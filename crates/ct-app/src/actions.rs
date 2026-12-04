@@ -82,6 +82,8 @@ pub enum Action {
     SpeedUp,
     SlowDown,
     NormalSpeed,
+    CheckForUpdates,
+    BackgroundRemovalModel,
     About,
     Quit,
 }
@@ -105,14 +107,17 @@ impl Action {
             _ => unreachable!("unit action serializes as a string"),
         }
     }
-    /// The actions this build offers in lists of actions: every one but the import
-    /// of a project package while that is behind its development switch.
+    /// The actions available on this platform and in this build.
     pub fn offered() -> impl Iterator<Item = Action> {
         let import = crate::scene_package::project::enabled();
         Self::ALL
             .iter()
             .copied()
-            .filter(move |action| import || *action != Action::ImportProjectPackage)
+            .filter(move |action| match action {
+                Action::ImportProjectPackage => import,
+                Action::CheckForUpdates => cfg!(windows),
+                _ => true,
+            })
     }
     pub const ALL: &'static [Action] = &[
         Action::NewProject,
@@ -191,6 +196,8 @@ impl Action {
         Action::SpeedUp,
         Action::SlowDown,
         Action::NormalSpeed,
+        Action::CheckForUpdates,
+        Action::BackgroundRemovalModel,
         Action::About,
         Action::Quit,
     ];
@@ -274,6 +281,8 @@ impl Action {
             Action::SpeedUp => "action-speed-up",
             Action::SlowDown => "action-slow-down",
             Action::NormalSpeed => "action-normal-speed",
+            Action::CheckForUpdates => "action-check-for-updates",
+            Action::BackgroundRemovalModel => "action-background-model",
             Action::About => "action-about",
             Action::Quit => "action-quit",
         }
@@ -360,6 +369,8 @@ impl Action {
             Action::SpeedUp => icon::FAST_FORWARD,
             Action::SlowDown => icon::PERSON_SIMPLE_WALK,
             Action::NormalSpeed => icon::GAUGE,
+            Action::CheckForUpdates => icon::ARROWS_CLOCKWISE,
+            Action::BackgroundRemovalModel => icon::USER_FOCUS,
             Action::About => icon::INFO,
             Action::Quit => icon::X,
         }
@@ -445,6 +456,8 @@ impl Action {
             | Action::NormalSpeed
             | Action::RecoverRecordings
             | Action::SelectRecordingRegion
+            | Action::CheckForUpdates
+            | Action::BackgroundRemovalModel
             | Action::About => return None,
         })
     }

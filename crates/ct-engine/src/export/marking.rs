@@ -30,7 +30,7 @@
 
 use std::collections::BTreeSet;
 
-use ct_model::provenance::Stream;
+use ct_model::provenance::{Segment, Stream};
 use ct_model::{ClipSource, FrameRate, MediaId, Project, Time, Timeline, matte::MatteSource};
 
 use super::{ExportJob, ExportKind};
@@ -276,53 +276,219 @@ fn pictures(project: &Project, timeline: &Timeline, at: Time, next: Time, found:
 
 /// The sound of `timeline` that an export of `[range.0, range.1)` plays.
 fn sounds(project: &Project, timeline: &Timeline, range: (Time, Time), found: &mut Found) {
-    for track in &timeline.tracks {
-        if track.muted || track.volume <= 0.0 {
-            continue;
-        }
+    for track in audible(timeline) {
         for clip in &track.clips {
-            let volume = &clip.audio.volume;
-            let silent = if volume.keyframes.is_empty() {
-                volume.value <= 0.0
-            } else {
-                volume.keyframes.iter().all(|key| key.value <= 0.0)
-            };
-            if silent || clip.is_still() || !clip.source.has_audio() {
-                continue;
+            sound(project, clip, range, found);
+        }
+    }
+}
+
+/// The tracks whose clips the mixer plays.
+fn audible(timeline: &Timeline) -> impl Iterator<Item = &ct_model::Track> {
+    timeline
+        .tracks
+        .iter()
+        .filter(|track| !track.muted && track.volume > 0.0)
+}
+
+/// Counts the sound of one clip on an audible track that an export of `range`
+/// plays, and returns the part of the range the clip plays in, or `None` when it
+/// plays nothing there.
+fn sound(
+    project: &Project,
+    clip: &ct_model::Clip,
+    range: (Time, Time),
+    found: &mut Found,
+) -> Option<(Time, Time)> {
+    let volume = &clip.audio.volume;
+    let silent = if volume.keyframes.is_empty() {
+        volume.value <= 0.0
+    } else {
+        volume.keyframes.iter().all(|key| key.value <= 0.0)
+    };
+    if silent || clip.is_still() || !clip.source.has_audio() {
+        return None;
+    }
+    let played = (clip.start.max(range.0), clip.end().min(range.1));
+    if played.0 >= played.1 {
+        return None;
+    }
+    let (from, to) = (clip.source_time(played.0), clip.source_time(played.1));
+    match &clip.source {
+        ClipSource::Group(group) => {
+            sounds(project, &group.timeline, (from, to), found);
+        }
+        ClipSource::Media {
+            media,
+            audio_stream: Some(index),
+            ..
+        } => {
+            let item = project.media(*media)?;
+            // The package names an audio stream by its place among the audio
+            // streams.
+            let ordinal = item.info.audio.iter().position(|a| a.index == *index);
+            let ordinal = ordinal.and_then(|n| u8::try_from(n).ok())?;
+            // Beyond the end of the file there is silence.
+            let (from, to) = (from.max(Time::ZERO), to.min(item.info.duration));
+            if from < to {
+                found.count(*media, Stream::Audio(ordinal), from, to);
             }
-            let (from, to) = (clip.start.max(range.0), clip.end().min(range.1));
-            if from >= to {
-                continue;
+        }
+        _ => {}
+    }
+    Some(played)
+}
+
+/// The output of a recording: its picture at `frame_rate` with `frames` frames,
+/// and one mixed audio stream at `sample_rate` that ends at `audio_end`, all on
+/// the recording's own clock, which starts at the start of the exported range.
+#[derive(Debug, Clone, Copy)]
+pub struct RecordingClock {
+    pub frame_rate: FrameRate,
+    pub frames: u64,
+    pub sample_rate: u32,
+    pub audio_end: Time,
+}
+
+/// Where the synthetic media an export of `range` evaluates lie in the exported
+/// file: segments of its picture (`video`) and of its one audio stream (`0`), on
+/// the file's own clock, in that order and ascending within a stream (Scene
+/// Package format, section 10.5; acceptance data B1).
+///
+/// The rules are those of [`of_range`], so the reasons of all segments together
+/// are the marking of the same export:
+///
+/// - The picture counts frame by frame. A frame's segment is its presented
+///   interval, so a segment can reach into the last, partial frame beyond the end
+///   of the range.
+/// - Sound counts clip by clip, over the samples the clip plays in, which are cut
+///   to the range and to the end of the file's audio. A clip whose medium names
+///   synthetic segments of its own counts over all of its played samples when one
+///   of them is played, and a group over the samples its clip plays in: the
+///   segment may then be longer than the synthetic sound in it, never shorter.
+///
+/// Adjacent frames or samples with the same reasons form one segment; where the
+/// reasons change, a new one starts.
+pub fn segments(project: &Project, range: (Time, Time), clock: RecordingClock) -> Vec<Segment> {
+    let mut found = Found::new(project);
+    if !found.possible || range.1 <= range.0 {
+        return Vec::new();
+    }
+    let rate = clock.frame_rate;
+    let mut pictures_found = Vec::new();
+    let mut visited = 0;
+    for (start, end) in candidate_spans(project, range) {
+        let offset = start - range.0;
+        let mut index = rate.frame_at(offset).max(visited);
+        if rate.time_of_frame(index) < offset {
+            index += 1;
+        }
+        loop {
+            let at = range.0 + rate.time_of_frame(index);
+            if at >= end || u64::try_from(index).is_ok_and(|i| i >= clock.frames) {
+                break;
             }
-            let (from, to) = (clip.source_time(from), clip.source_time(to));
-            match &clip.source {
-                ClipSource::Group(group) => {
-                    sounds(project, &group.timeline, (from, to), found);
+            let next = range.0 + rate.time_of_frame(index + 1);
+            pictures(project, &project.timeline, at, next, &mut found);
+            let reasons = std::mem::take(&mut found.reasons);
+            if !reasons.is_empty() {
+                pictures_found.push((
+                    rate.time_of_frame(index),
+                    rate.time_of_frame(index + 1),
+                    reasons,
+                ));
+            }
+            index += 1;
+        }
+        visited = index;
+    }
+    let mut sound_found = Vec::new();
+    for track in audible(&project.timeline) {
+        for clip in &track.clips {
+            let played = sound(project, clip, range, &mut found);
+            let reasons = std::mem::take(&mut found.reasons);
+            if let Some((from, to)) = played
+                && !reasons.is_empty()
+            {
+                let (from, to) = played_samples(from - range.0, to - range.0, clock);
+                if from < to {
+                    sound_found.push((from, to, reasons));
                 }
-                ClipSource::Media {
-                    media,
-                    audio_stream: Some(index),
-                    ..
-                } => {
-                    let Some(item) = project.media(*media) else {
-                        continue;
-                    };
-                    // The package names an audio stream by its place among the
-                    // audio streams.
-                    let ordinal = item.info.audio.iter().position(|a| a.index == *index);
-                    let Some(ordinal) = ordinal.and_then(|n| u8::try_from(n).ok()) else {
-                        continue;
-                    };
-                    // Beyond the end of the file there is silence.
-                    let (from, to) = (from.max(Time::ZERO), to.min(item.info.duration));
-                    if from < to {
-                        found.count(*media, Stream::Audio(ordinal), from, to);
-                    }
-                }
-                _ => {}
             }
         }
     }
+    let mut result = merged(Stream::Video, pictures_found);
+    result.extend(merged(Stream::Audio(0), sound_found));
+    result
+}
+
+/// The samples that play `[from, to)` of the file's clock: from the sample that
+/// holds `from` to the end of the sample that holds the last instant before `to`,
+/// cut to the end of the file's audio.
+fn played_samples(from: Time, to: Time, clock: RecordingClock) -> (Time, Time) {
+    let rate = i128::from(clock.sample_rate);
+    let second = i128::from(ct_model::time::TICKS_PER_SECOND);
+    if rate == 0 || second % rate != 0 {
+        return (from, to.min(clock.audio_end));
+    }
+    let sample = second / rate;
+    let (from, to) = (i128::from(from.ticks()), i128::from(to.ticks()));
+    let start = from.div_euclid(sample) * sample;
+    let end = (to + sample - 1).div_euclid(sample) * sample;
+    let clamp = |v: i128| Time(v.clamp(0, i128::from(clock.audio_end.ticks())) as i64);
+    (clamp(start), clamp(end))
+}
+
+/// Joins counted intervals of one stream into ascending, non-overlapping segments,
+/// each with the reasons of every interval that covers it.
+fn merged(stream: Stream, intervals: Vec<(Time, Time, BTreeSet<String>)>) -> Vec<Segment> {
+    let mut edges: Vec<(Time, bool, usize)> = Vec::with_capacity(intervals.len() * 2);
+    for (index, (start, end, _)) in intervals.iter().enumerate() {
+        if start < end {
+            edges.push((*start, true, index));
+            edges.push((*end, false, index));
+        }
+    }
+    // Ends before starts at the same instant: touching intervals do not overlap.
+    edges.sort_unstable_by_key(|(at, starts, index)| (*at, *starts, *index));
+    let mut active: std::collections::BTreeMap<&str, usize> = Default::default();
+    let mut result: Vec<Segment> = Vec::new();
+    let mut at = Time::ZERO;
+    let mut edge = 0;
+    while edge < edges.len() {
+        let now = edges[edge].0;
+        if now > at && !active.is_empty() {
+            let mut reasons: Vec<String> = active.keys().map(|r| (*r).to_owned()).collect();
+            reasons.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+            match result.last_mut() {
+                Some(last) if last.start + last.duration == at && last.reasons == reasons => {
+                    last.duration = now - last.start;
+                }
+                _ => result.push(Segment {
+                    stream,
+                    start: at,
+                    duration: now - at,
+                    reasons,
+                }),
+            }
+        }
+        while edge < edges.len() && edges[edge].0 == now {
+            let (_, starts, index) = edges[edge];
+            for reason in &intervals[index].2 {
+                if starts {
+                    *active.entry(reason.as_str()).or_default() += 1;
+                } else if let Some(count) = active.get_mut(reason.as_str()) {
+                    *count -= 1;
+                    if *count == 0 {
+                        active.remove(reason.as_str());
+                    }
+                }
+            }
+            edge += 1;
+        }
+        at = now;
+    }
+    result
 }
 
 #[cfg(test)]

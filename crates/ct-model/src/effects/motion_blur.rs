@@ -15,6 +15,13 @@ pub struct MotionBlur {
     /// This remains transform sampling, not motion estimation inside source video.
     #[serde(default, skip_serializing_if = "is_false")]
     pub include_camera: bool,
+    /// Explicitly re-evaluate the clip's complete own picture at every exposure
+    /// sample: opacity, crop, corner pin, simple transitions, cursor, annotation
+    /// and Lottie animation and the motion of a group's children. Decoded video
+    /// pictures remain the center-time picture; no motion inside source video is
+    /// estimated.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub include_content: bool,
 }
 
 impl Default for MotionBlur {
@@ -22,6 +29,7 @@ impl Default for MotionBlur {
         Self {
             exposure: Time::from_millis(20),
             include_camera: false,
+            include_content: false,
         }
     }
 }

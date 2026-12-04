@@ -144,12 +144,31 @@ impl SceneRenderer {
                 };
             }
             if let LayerContent::Exposure(exposure) = &layer.content {
-                let source = RenderTarget::new(device, exposure.source.size);
-                self.render_into(&exposure.source, &source, error);
+                // Distinct per-sample pictures each render once; a center-only
+                // exposure renders its one shared picture once.
+                let rendered: Vec<RenderTarget> = exposure
+                    .sources()
+                    .map(|scene| {
+                        let target = RenderTarget::new(device, scene.size);
+                        self.render_into(scene, &target, error);
+                        target
+                    })
+                    .collect();
+                let distinct = exposure.samples.len() == crate::EXPOSURE_SAMPLES - 1;
+                let sources: [&RenderTarget; crate::EXPOSURE_SAMPLES] =
+                    std::array::from_fn(|index| {
+                        let slot = match index {
+                            _ if !distinct => 0,
+                            4 => 0,
+                            i if i < 4 => i + 1,
+                            i => i,
+                        };
+                        &rendered[slot]
+                    });
                 let target = RenderTarget::new(device, exposure.size);
                 self.exposure
                     .get_or_insert_with(|| crate::exposure::ExposureRenderer::new(device))
-                    .render(device, queue, &source, &target, &exposure.transforms);
+                    .render(device, queue, sources, &target, &exposure.transforms);
                 layer.content = LayerContent::Rendered {
                     key: ImageData::next_serial() | (1 << 63),
                     texture: target.texture,

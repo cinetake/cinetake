@@ -1,5 +1,7 @@
 //! Export dialog and the background export run with progress.
 
+use crate::ui::direction::GridExt as _;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,7 +11,7 @@ use crate::export_delivery::{self, Delivery, Progress};
 use crossbeam_channel::Receiver;
 use ct_i18n::tr;
 use ct_model::FrameRate;
-use egui::{Context, Grid, Id, Layout, Modal, ProgressBar, RichText};
+use egui::{Context, Grid, Id, Modal, ProgressBar, RichText};
 
 use crate::app::EditorApp;
 use crate::export_presets::{ExportOptions, Format, Quality, output_size, validate_destination};
@@ -158,10 +160,14 @@ impl ExportRun {
         path: PathBuf,
         project: ct_model::Project,
         prepared: export_delivery::PreparedExport,
+        masks: Vec<ct_engine::background_masks::MaskBinding>,
     ) -> std::io::Result<Self> {
         let ctx_t = ctx.clone();
         Self::launch(ctx, path, move |cancel, progress| {
-            export_delivery::run(&project, &prepared, &cancel, |p| {
+            // Decoders are built on the worker that reads them.
+            let background_masks =
+                ct_engine::background_masks::BackgroundMasks::new(masks).unwrap_or_default();
+            export_delivery::run(&project, &prepared, &background_masks, &cancel, |p| {
                 if let Ok(mut slot) = progress.lock() {
                     *slot = Some(p);
                 }
@@ -199,7 +205,7 @@ fn settings_modal(ctx: &Context, app: &mut EditorApp) {
     let has_markers = dialog.delivery == Delivery::File
         && !app.root_project().timeline.resolved_markers().is_empty();
 
-    let modal = Modal::new(Id::new("export_dialog")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("export_dialog")).show_mirrored(ctx, |ui| {
         ui.set_width(520.0);
         ui.heading(tr("export-title"));
         if !app.doc.editor.path().is_empty() {
@@ -216,61 +222,73 @@ fn settings_modal(ctx: &Context, app: &mut EditorApp) {
                 Grid::new("export_grid")
                     .num_columns(2)
                     .spacing([16.0, 10.0])
-                    .show(ui, |ui| {
+                    .show_in_direction(ui, |ui| {
                         delivery::row(ui, &mut dialog.delivery, &mut dialog.path, o);
-                        ui.label(tr("export-format"));
-                        let before = o.format;
-                        let before_encoding = o.encoding();
-                        egui::ComboBox::from_id_salt("export_format")
-                            .width(300.0)
-                            .selected_text(tr(o.format.label_id()))
-                            .show_choices(ui, |ui| {
-                                for f in Format::ALL {
-                                    ui.selectable_value(&mut o.format, f, tr(f.label_id()));
+                        crate::ui::direction::cells(
+                            ui,
+                            |ui| {
+                                ui.label(tr("export-format"));
+                            },
+                            |ui| {
+                                let before = o.format;
+                                let before_encoding = o.encoding();
+                                egui::ComboBox::from_id_salt("export_format")
+                                    .width(300.0)
+                                    .selected_text(tr(o.format.label_id()))
+                                    .show_choices(ui, |ui| {
+                                        for f in Format::ALL {
+                                            ui.selectable_value(&mut o.format, f, tr(f.label_id()));
+                                        }
+                                    });
+                                if o.format != before {
+                                    o.preset = crate::export_presets::ExportPreset::Custom;
+                                    if o.format == Format::Custom {
+                                        o.custom = before_encoding;
+                                    }
+                                    dialog.path.set_extension(dialog.delivery.extension(o));
                                 }
-                            });
-                        if o.format != before {
-                            o.preset = crate::export_presets::ExportPreset::Custom;
-                            if o.format == Format::Custom {
-                                o.custom = before_encoding;
-                            }
-                            dialog.path.set_extension(dialog.delivery.extension(o));
-                        }
-                        ui.end_row();
+                            },
+                        );
 
-                        ui.label(tr("export-file"));
-                        ui.horizontal(|ui| {
-                            let shown = dialog.path.display().to_string();
-                            ui.add(
-                                egui::Label::new(RichText::new(shown).monospace().small())
-                                    .truncate(),
-                            )
-                            .on_hover_text(dialog.path.display().to_string());
-                            if ui.button(tr("export-browse")).clicked() {
-                                let picked = rfd::FileDialog::new()
-                                    .set_file_name(
-                                        dialog
-                                            .path
-                                            .file_name()
-                                            .map(|n| n.to_string_lossy().into_owned())
-                                            .unwrap_or_default(),
+                        crate::ui::direction::cells(
+                            ui,
+                            |ui| {
+                                ui.label(tr("export-file"));
+                            },
+                            |ui| {
+                                ui.horizontal(|ui| {
+                                    let shown = dialog.path.display().to_string();
+                                    ui.add(
+                                        egui::Label::new(RichText::new(shown).monospace().small())
+                                            .truncate(),
                                     )
-                                    .add_filter(
-                                        tr(if dialog.delivery.is_web_package() {
-                                            dialog.delivery.label()
-                                        } else {
-                                            o.format.label_id()
-                                        }),
-                                        &[dialog.delivery.extension(o)],
-                                    )
-                                    .save_file();
-                                if let Some(mut p) = picked {
-                                    p.set_extension(dialog.delivery.extension(o));
-                                    dialog.path = p;
-                                }
-                            }
-                        });
-                        ui.end_row();
+                                    .on_hover_text(dialog.path.display().to_string());
+                                    if ui.button(tr("export-browse")).clicked() {
+                                        let picked = rfd::FileDialog::new()
+                                            .set_file_name(
+                                                dialog
+                                                    .path
+                                                    .file_name()
+                                                    .map(|n| n.to_string_lossy().into_owned())
+                                                    .unwrap_or_default(),
+                                            )
+                                            .add_filter(
+                                                tr(if dialog.delivery.is_web_package() {
+                                                    dialog.delivery.label()
+                                                } else {
+                                                    o.format.label_id()
+                                                }),
+                                                &[dialog.delivery.extension(o)],
+                                            )
+                                            .save_file();
+                                        if let Some(mut p) = picked {
+                                            p.set_extension(dialog.delivery.extension(o));
+                                            dialog.path = p;
+                                        }
+                                    }
+                                });
+                            },
+                        );
 
                         let extension = dialog.delivery.extension(o);
                         if dialog.delivery.is_web_package() {
@@ -282,22 +300,28 @@ fn settings_modal(ctx: &Context, app: &mut EditorApp) {
                             dialog.path.set_extension(dialog.delivery.extension(o));
                         }
 
-                        ui.label(tr("export-range"));
-                        ui.horizontal(|ui| {
-                            ui.radio_value(
-                                &mut dialog.use_selection,
-                                false,
-                                tr("export-range-all"),
-                            );
-                            ui.add_enabled_ui(has_range, |ui| {
-                                ui.radio_value(
-                                    &mut dialog.use_selection,
-                                    true,
-                                    tr("export-range-selection"),
-                                );
-                            });
-                        });
-                        ui.end_row();
+                        crate::ui::direction::cells(
+                            ui,
+                            |ui| {
+                                ui.label(tr("export-range"));
+                            },
+                            |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.radio_value(
+                                        &mut dialog.use_selection,
+                                        false,
+                                        tr("export-range-all"),
+                                    );
+                                    ui.add_enabled_ui(has_range, |ui| {
+                                        ui.radio_value(
+                                            &mut dialog.use_selection,
+                                            true,
+                                            tr("export-range-selection"),
+                                        );
+                                    });
+                                });
+                            },
+                        );
                     });
                 if dialog.delivery.is_web_package() {
                     ui.label(RichText::new(tr("export-html-profile")).small());
@@ -385,7 +409,7 @@ fn settings_modal(ctx: &Context, app: &mut EditorApp) {
         if let Err(error) = &validation {
             ui.colored_label(brand::RECORD, error);
         }
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
             let palette = Palette::of(ui);
             let export = egui::Button::new(
                 RichText::new(tr("export-start"))
@@ -442,7 +466,9 @@ fn start_export(ctx: &Context, app: &mut EditorApp, dialog: &ExportDialog) -> bo
             return false;
         }
     };
-    match ExportRun::launch_project(ctx, dialog.path.clone(), project, prepared) {
+    // The export reads the finished masks with decoders of its own.
+    let masks = app.mask_analysis.masks().bindings();
+    match ExportRun::launch_project(ctx, dialog.path.clone(), project, prepared, masks) {
         Ok(run) => app.state.export_run = Some(run),
         Err(error) => {
             app.notify(error.to_string(), true);
@@ -462,7 +488,7 @@ fn progress_modal(ctx: &Context, app: &mut EditorApp) {
     }
     let progress = run.progress.lock().ok().and_then(|p| *p);
     let mut close = false;
-    Modal::new(Id::new("export_progress")).show(ctx, |ui| {
+    Modal::new(Id::new("export_progress")).show_mirrored(ctx, |ui| {
         ui.set_width(460.0);
         match &run.result {
             None => {
@@ -470,7 +496,7 @@ fn progress_modal(ctx: &Context, app: &mut EditorApp) {
                 ui.add_space(8.0);
                 delivery::progress(ui, progress);
                 ui.add_space(10.0);
-                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
                     if ui.button(tr("dialog-cancel")).clicked() {
                         run.cancel.store(true, Ordering::Relaxed);
                     }
@@ -480,7 +506,7 @@ fn progress_modal(ctx: &Context, app: &mut EditorApp) {
                 ui.heading(tr("export-done"));
                 ui.label(RichText::new(run.path.display().to_string()).small());
                 ui.add_space(10.0);
-                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
                     if ui.button(tr("dialog-ok")).clicked() {
                         close = true;
                     }
@@ -493,7 +519,7 @@ fn progress_modal(ctx: &Context, app: &mut EditorApp) {
                 ui.heading(tr("export-failed"));
                 ui.label(RichText::new(err).color(brand::RECORD));
                 ui.add_space(10.0);
-                ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
                     if ui.button(tr("dialog-ok")).clicked() {
                         close = true;
                     }

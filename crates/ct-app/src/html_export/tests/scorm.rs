@@ -52,13 +52,24 @@ fn scorm_package_has_exact_inventory_and_rendered_video_identity_without_questio
         }
         names.push(name);
     }
+    // Installed control files follow the manifest; the Preview slot is empty.
+    let controls: Vec<String> = job
+        .scorm_controls
+        .iter()
+        .flat_map(|controls| controls.entries())
+        .map(|(name, _)| name.to_owned())
+        .collect();
+    let count = 9 + controls.len();
     // Inspect actual record fields, not arbitrary signature occurrences in payloads.
     let raw = fs::read(&job.destination).unwrap();
     let end = &raw[raw.len() - 22..];
     assert_eq!(&end[..4], b"PK\x05\x06");
-    assert_eq!(u16::from_le_bytes(end[10..12].try_into().unwrap()), 13);
+    assert_eq!(
+        u16::from_le_bytes(end[10..12].try_into().unwrap()) as usize,
+        count
+    );
     let mut central = u32::from_le_bytes(end[16..20].try_into().unwrap()) as usize;
-    for _ in 0..13 {
+    for _ in 0..count {
         assert_eq!(&raw[central..central + 4], b"PK\x01\x02");
         assert!(u16::from_le_bytes(raw[central + 6..central + 8].try_into().unwrap()) <= 20);
         let name_len =
@@ -71,29 +82,23 @@ fn scorm_package_has_exact_inventory_and_rendered_video_identity_without_questio
         central += 46 + name_len + extra_len + comment_len;
     }
     assert_eq!(central, raw.len() - 22);
-    assert_eq!(names.len(), 13);
+    assert_eq!(names.len(), count);
     assert_eq!(names[0], "imsmanifest.xml");
-    assert_eq!(names[1], "index.html");
+    assert_eq!(&names[1..1 + controls.len()], controls.as_slice());
+    let payload = &names[1 + controls.len()..];
+    assert_eq!(payload[0], "index.html");
     assert_eq!(
-        &names[2..8],
+        &payload[1..7],
         &package::ASSETS.map(|(name, _)| name.to_owned())
     );
-    assert_eq!(
-        &names[8..12],
-        &package::SCHEMAS.map(|(name, _)| name.to_owned())
-    );
-    assert_eq!(names[12], "video.mp4");
-    for name in names[1..8].iter().chain(&names[12..]) {
+    assert_eq!(payload[7], "video.mp4");
+    for name in payload {
         assert!(manifest.contains(&format!("<file href=\"{name}\"/>")));
     }
     assert_eq!(manifest.matches("<file ").count(), 8);
     assert!(manifest.contains("adlcp:scormtype=\"sco\" href=\"index.html\""));
     assert!(manifest.contains("A &amp; &lt;B&gt;"));
-    // Every schema location names a bundled file; the schemas are not SCO resources.
-    for (name, _) in &package::SCHEMAS[..3] {
-        assert!(manifest.contains(&format!(" {name}")), "{name}");
-        assert!(!manifest.contains(&format!("<file href=\"{name}\"/>")));
-    }
+    assert_eq!(manifest.contains("schemaLocation"), !controls.is_empty());
     assert!(!manifest.contains("masteryscore"));
     assert!(html.contains(&format!("data-fingerprint=\"{expected}\"")));
     assert!(html.contains(&format!("A &amp; &lt;B&gt; {}", package::PLACEHOLDER)));
@@ -102,47 +107,6 @@ fn scorm_package_has_exact_inventory_and_rendered_video_identity_without_questio
     assert!(
         html.find("src=\"scorm12.js\"").unwrap() < html.find("src=\"scorm-bootstrap.js\"").unwrap()
     );
-}
-
-#[test]
-fn scorm_schema_files_are_shipped_unchanged() {
-    // SHA-256 of the files as obtained (SCORM 1.2 schema bundle, CRLF line ends).
-    let expected = [
-        (
-            "imscp_rootv1p1p2.xsd",
-            "d9ee699094e0db4518cf0143c81873d196b2683cf1c5ed770f108239ee079dda",
-        ),
-        (
-            "imsmd_rootv1p2p1.xsd",
-            "51310a1097f373e619e54ef2ba9c050117de4822e6119a1cc2a3d07cfe450db9",
-        ),
-        (
-            "adlcp_rootv1p2.xsd",
-            "173decaf9cd31ea847e6ff6853c702137974aca6b56567151aa4a885e0aa4883",
-        ),
-        (
-            "ims_xml.xsd",
-            "5209ff1d1e89cac16e797a2cdb0d5f345343ad97c1b125483a4bc6fc29319bd5",
-        ),
-    ];
-    for ((name, text), (expected_name, digest)) in package::SCHEMAS.iter().zip(expected) {
-        assert_eq!(*name, expected_name);
-        assert_eq!(
-            format!("{:x}", Sha256::digest(text.as_bytes())),
-            digest,
-            "{name}"
-        );
-    }
-    let directory = tempfile::tempdir().unwrap();
-    let project = fixture::project();
-    let job = job(&project, directory.path(), "Schemas");
-    fixture::run(&project, &job, &AtomicBool::new(false), &mut |_| {}).unwrap();
-    let mut zip = zip::ZipArchive::new(fs::File::open(&job.destination).unwrap()).unwrap();
-    for (name, text) in package::SCHEMAS {
-        let mut bytes = Vec::new();
-        zip.by_name(name).unwrap().read_to_end(&mut bytes).unwrap();
-        assert_eq!(bytes, text.as_bytes(), "{name}");
-    }
 }
 
 #[test]

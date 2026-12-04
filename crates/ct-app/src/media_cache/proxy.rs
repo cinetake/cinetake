@@ -99,6 +99,92 @@ impl MediaCache {
         cancel: &dyn Fn() -> bool,
         progress: impl FnMut(Progress),
     ) -> Result<Ready, Failure> {
+        self.bundle(
+            source,
+            info,
+            Asset::Proxy {
+                stream,
+                profile: profile.cache_id(),
+            },
+            ticket,
+            rejected,
+            cancel,
+            |video, limits, interrupted| {
+                ct_media::proxy::generate_with_profile(
+                    source,
+                    stream,
+                    video,
+                    profile,
+                    limits,
+                    interrupted,
+                    progress,
+                )
+            },
+        )
+    }
+
+    /// The background removal mask of the pictures of `stream` shown during `span`,
+    /// computed by `derive` (in source order, lead pictures included) unless a
+    /// matching mask is cached. Masks share the proxies' storage, budget, leases,
+    /// publication and staleness rules; `model` is the SHA-256 of the model.
+    #[allow(clippy::too_many_arguments)]
+    pub fn background_mask(
+        &self,
+        source: &Path,
+        info: &MediaInfo,
+        stream: usize,
+        span: ct_media::proxy::Span,
+        model: [u8; 32],
+        ticket: Option<&RefreshTicket>,
+        cancel: &dyn Fn() -> bool,
+        progress: impl FnMut(Progress),
+        derive: impl FnMut(&mut ct_media::VideoFrame) -> ct_media::proxy::Result<()>,
+    ) -> Result<Ready, Failure> {
+        self.bundle(
+            source,
+            info,
+            Asset::BackgroundMask {
+                stream,
+                model,
+                start: span.start,
+                end: span.end,
+            },
+            ticket,
+            None,
+            cancel,
+            |video, limits, interrupted| {
+                ct_media::proxy::generate_derived_span(
+                    source,
+                    stream,
+                    video,
+                    Profile::default(),
+                    span,
+                    limits,
+                    interrupted,
+                    progress,
+                    derive,
+                )
+            },
+        )
+    }
+
+    /// A ready bundle of `asset`: a cached one, or one `generate` writes into the
+    /// given video path within the given limits, checking the given cancellation.
+    #[allow(clippy::too_many_arguments)]
+    fn bundle(
+        &self,
+        source: &Path,
+        info: &MediaInfo,
+        asset: Asset,
+        ticket: Option<&RefreshTicket>,
+        rejected: Option<&Path>,
+        cancel: &dyn Fn() -> bool,
+        generate: impl FnOnce(
+            &Path,
+            Limits,
+            &dyn Fn() -> bool,
+        ) -> Result<ProxyIndex, ct_media::proxy::ProxyError>,
+    ) -> Result<Ready, Failure> {
         if cancel() {
             return Err(Failure::Cancelled);
         }
@@ -121,10 +207,7 @@ impl MediaCache {
         let (epoch, config, key) = self
             .prepare_with_policy(
                 source,
-                Asset::Proxy {
-                    stream,
-                    profile: profile.cache_id(),
-                },
+                asset,
                 ticket,
                 super::ticket::Policy::Explicit {
                     epoch: initial_epoch,
@@ -265,17 +348,13 @@ impl MediaCache {
         let video_limit = owner
             .reserved
             .saturating_sub(HEADER_RESERVE + index_allowance);
-        let index = ct_media::proxy::generate_with_profile(
-            source,
-            stream,
+        let index = generate(
             &staging.path().join(VIDEO),
-            profile,
             Limits {
                 max_output_bytes: video_limit,
                 max_frames,
             },
             &|| cancel() || !self.is_current(epoch) || ticket.is_some_and(|t| !t.is_current()),
-            progress,
         )
         .map_err(|error| match error {
             ct_media::proxy::ProxyError::Cancelled => Failure::Cancelled,

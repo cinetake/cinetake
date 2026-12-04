@@ -6,8 +6,8 @@ mod publish;
 mod validation;
 pub use advanced::{AudioCodec, CustomEncoding, ExportOptions, ExportPreset, VideoCodec};
 pub use builder::build_job;
-pub use publish::export_new_file;
 pub(crate) use publish::localized_export_error;
+pub use publish::{export_new_file, export_new_file_with_masks};
 pub(crate) use validation::{GifBufferError, gif_buffer_input};
 pub use validation::{ValidationError, validate_destination};
 

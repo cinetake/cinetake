@@ -81,6 +81,7 @@ pub fn can_open(app: &EditorApp) -> bool {
         && state.palette.is_none()
         && !state.show_preferences
         && !state.show_about
+        && !state.update_check.open
         && state.pending.is_none()
         && !app.can_offer_recovery()
         && state.export_dialog.is_none()

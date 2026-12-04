@@ -26,7 +26,8 @@ impl ComboBoxExt for egui::ComboBox {
         contents: impl FnOnce(&mut Ui) -> R,
     ) -> egui::InnerResponse<Option<R>> {
         self.show_ui(ui, |ui| {
-            let inner = contents(ui);
+            // Right to left, the choices align to the right like the rest of the UI.
+            let inner = crate::ui::direction::content(ui, contents);
             close_after_accessible_choice(ui);
             inner
         })
@@ -162,7 +163,17 @@ pub fn action_menu_toggle(ui: &mut Ui, app: &mut EditorApp, action: Action, chec
         Some(false) => " ",
         None => action.icon(),
     };
-    let button = Button::new(format!("{icon}  {}", action.label())).shortcut_text(shortcut);
+    let label = format!("{icon}  {}", action.label());
+    let button = if crate::ui::direction::is_rtl(ui.ctx()) {
+        // Right to left, the label starts at the right and the shortcut sits left.
+        Button::new((
+            egui::RichText::new(shortcut).weak(),
+            egui::Atom::grow(),
+            label,
+        ))
+    } else {
+        Button::new(label).shortcut_text(shortcut)
+    };
     if ui.add_enabled(app.is_enabled(action), button).clicked() {
         app.state.run(action);
         ui.close();

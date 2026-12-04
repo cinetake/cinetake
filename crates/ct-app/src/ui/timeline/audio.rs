@@ -2,6 +2,7 @@
 //! handles drawn over clips with audio, and the volume and ducking controls of the
 //! track headers.
 
+use crate::ui::direction::GridExt as _;
 use ct_audio::dsp::fade::{clip_gain, fade_in_curve, fade_out_curve, fitted_fades};
 use ct_i18n::tr;
 use ct_model::audio::{Ducking, db_to_gain, gain_to_db};
@@ -765,7 +766,7 @@ pub(super) fn ducking_settings(
     Grid::new(("ducking", track.id))
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             let row = |ui: &mut Ui,
                        label: &str,
                        value: &mut f32,

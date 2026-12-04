@@ -75,11 +75,7 @@ pub(super) fn recording(s: &RecordingSpec) -> io::Result<()> {
         budget.text(&c.title, 512)?;
         previous = Some(c.start);
     }
-    budget.text(&s.rights.license, 512)?;
-    budget.text(&s.rights.source, 2048)?;
-    if let Some(a) = &s.rights.attribution {
-        budget.text(a, 2048)?;
-    }
+    rights(&s.rights, &mut budget)?;
     provenance(&s.provenance, &s.media, &mut budget)?;
     let d = &s.disclosure;
     if let Some(reviewer) = &d.reviewed_by {
@@ -89,6 +85,30 @@ pub(super) fn recording(s: &RecordingSpec) -> io::Result<()> {
         }
     } else if d.deepfake != ReviewState::Unreviewed || d.youtube_gen_ai != ReviewState::Unreviewed {
         return Err(invalid("reviewed disclosure needs reviewer"));
+    }
+    Ok(())
+}
+
+/// The user's own declarations alone, by the same rules `recording` applies to
+/// them. A form can be checked before any render or package exists; segments
+/// need media and are never part of a form.
+pub(super) fn declarations(r: &Rights, p: &Provenance, language: Option<&str>) -> io::Result<()> {
+    if language.is_some_and(|l| !fields::language(l)) {
+        return Err(invalid("recording identity, clock or language"));
+    }
+    if p.segments.is_some() || p.segments_complete.is_some() {
+        return Err(invalid("provenance segments"));
+    }
+    let mut budget = Budget::default();
+    rights(r, &mut budget)?;
+    declaration(p, &mut budget)
+}
+
+fn rights(r: &Rights, budget: &mut Budget) -> io::Result<()> {
+    budget.text(&r.license, 512)?;
+    budget.text(&r.source, 2048)?;
+    if let Some(a) = &r.attribution {
+        budget.text(a, 2048)?;
     }
     Ok(())
 }
@@ -115,6 +135,11 @@ fn reasons(values: &[String], budget: &mut Budget) -> io::Result<()> {
 }
 
 fn provenance(p: &Provenance, media: &RecordingMetadata, budget: &mut Budget) -> io::Result<()> {
+    declaration(p, budget)?;
+    segments(p, media, budget)
+}
+
+fn declaration(p: &Provenance, budget: &mut Budget) -> io::Result<()> {
     reasons(&p.reasons, budget)?;
     if let Some(a) = &p.asserted_by {
         budget.text(&a.name, 512)?;
@@ -148,6 +173,10 @@ fn provenance(p: &Provenance, media: &RecordingMetadata, budget: &mut Budget) ->
     if p.segments_complete.is_some() && p.segments.is_none() {
         return Err(invalid("complete provenance requires segments"));
     }
+    Ok(())
+}
+
+fn segments(p: &Provenance, media: &RecordingMetadata, budget: &mut Budget) -> io::Result<()> {
     if let Some(segments) = &p.segments {
         if segments.is_empty() || segments.len() > 100_000 {
             return Err(invalid("provenance segments"));

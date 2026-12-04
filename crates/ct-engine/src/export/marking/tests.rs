@@ -443,3 +443,135 @@ fn hour_long_cut_marking_time() {
     eprintln!("3600 s, 720 clips, 108000 frames: {:?}", now.elapsed());
     assert_eq!(marking.reasons, ["ai-image"]);
 }
+
+const PLATE: MediaId = MediaId(4);
+const MUSIC: MediaId = MediaId(5);
+const INTRO: MediaId = MediaId(6);
+
+fn sound_of(media: MediaId, start: f64, duration: f64) -> Clip {
+    let source = ClipSource::Media {
+        media,
+        video_stream: None,
+        audio_stream: Some(0),
+    };
+    Clip::new(t(start), t(duration), source, Time::ZERO, Some(t(10.0)))
+}
+
+/// The placements of the B1 provenance cases (`b1-recording-cases.json`): a
+/// synthetic plate on the picture track, a synthetic voice on an audible track,
+/// synthetic music on a muted track and a synthetic intro before the range.
+fn b1_project(plate_start: f64, plate_end: f64) -> Project {
+    let mut p = Project::default();
+    p.media = vec![
+        medium(PLATE, true, Some(synthetic("ai-image"))),
+        medium(VOICE, false, Some(synthetic("ai-voice"))),
+        medium(MUSIC, false, Some(synthetic("ai-music"))),
+        medium(INTRO, true, Some(synthetic("ai-video"))),
+    ];
+    p.timeline = Timeline::with_tracks(3);
+    p.timeline
+        .insert_clip(2, picture(PLATE, plate_start, plate_end - plate_start, 0.0))
+        .unwrap();
+    p.timeline
+        .insert_clip(2, picture(INTRO, 0.2, 0.8, 0.0))
+        .unwrap();
+    p.timeline.insert_clip(0, voice(3.0, 2.0)).unwrap();
+    p.timeline
+        .insert_clip(1, sound_of(MUSIC, 2.0, 2.0))
+        .unwrap();
+    p.timeline.tracks[1].muted = true;
+    p
+}
+
+fn segment(stream: Stream, start: i64, duration: i64, reason: &str) -> Segment {
+    Segment {
+        stream,
+        start: Time(start),
+        duration: Time(duration),
+        reasons: vec![reason.into()],
+    }
+}
+
+fn clock(frames: u64, audio_end: i64) -> RecordingClock {
+    RecordingClock {
+        frame_rate: RATE,
+        frames,
+        sample_rate: 48_000,
+        audio_end: Time(audio_end),
+    }
+}
+
+#[test]
+fn b1_imported_synthetic_on_4s_medium() {
+    let p = b1_project(5.0, 6.0);
+    let range = (Time(1_128_960_000), Time(3_951_360_000));
+    let found = segments(&p, range, clock(120, 2_822_400_000));
+    assert_eq!(
+        found,
+        [
+            segment(Stream::Video, 2_399_040_000, 423_360_000, "ai-image"),
+            segment(Stream::Audio(0), 987_840_000, 1_411_200_000, "ai-voice"),
+        ]
+    );
+    // The segments name exactly what the file is marked for.
+    assert_eq!(
+        of_range(&p, range, Some(RATE), true).reasons,
+        ["ai-image", "ai-voice"]
+    );
+}
+
+#[test]
+fn b1_imported_synthetic_partial_last_frame() {
+    let p = b1_project(8.0, 10.0);
+    let range = (Time(1_128_960_000), Time(6_604_416_000));
+    let found = segments(&p, range, clock(233, 5_475_456_000));
+    assert_eq!(
+        found,
+        [
+            // Frames 192 to 232; the last one is partial and ends after the range.
+            segment(Stream::Video, 4_515_840_000, 964_320_000, "ai-image"),
+            segment(Stream::Audio(0), 987_840_000, 1_411_200_000, "ai-voice"),
+        ]
+    );
+}
+
+#[test]
+fn recording_segments_split_where_reasons_change_and_join_where_they_do_not() {
+    let mut p = b1_project(5.0, 6.0);
+    // A second synthetic sound that overlaps the voice from 4 s to 6 s, and a
+    // second plate clip that continues the first without a gap.
+    p.timeline.tracks[1].muted = false;
+    p.timeline.tracks[1].clips.clear();
+    p.timeline
+        .insert_clip(1, sound_of(MUSIC, 4.0, 2.0))
+        .unwrap();
+    p.timeline
+        .insert_clip(2, picture(PLATE, 6.0, 1.0, 1.0))
+        .unwrap();
+    let found = segments(&p, (Time::ZERO, t(8.0)), clock(240, t(8.0).ticks()));
+    let pair = |a: &str, b: &str| vec![a.to_owned(), b.to_owned()];
+    assert_eq!(
+        found,
+        [
+            segment(Stream::Video, t(0.2).ticks(), t(0.8).ticks(), "ai-video"),
+            segment(Stream::Video, t(5.0).ticks(), t(2.0).ticks(), "ai-image"),
+            segment(Stream::Audio(0), t(3.0).ticks(), t(1.0).ticks(), "ai-voice"),
+            Segment {
+                stream: Stream::Audio(0),
+                start: t(4.0),
+                duration: t(1.0),
+                reasons: pair("ai-music", "ai-voice"),
+            },
+            segment(Stream::Audio(0), t(5.0).ticks(), t(1.0).ticks(), "ai-music"),
+        ]
+    );
+}
+
+#[test]
+fn recording_segments_are_empty_without_synthetic_media() {
+    let mut p = b1_project(5.0, 6.0);
+    for item in &mut p.media {
+        item.provenance = None;
+    }
+    assert!(segments(&p, (Time::ZERO, t(8.0)), clock(240, t(8.0).ticks())).is_empty());
+}

@@ -9,6 +9,7 @@ mod session;
 mod tests;
 mod text;
 
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 pub(crate) use model::*;
 pub(crate) use review::show_review;
@@ -26,7 +27,7 @@ pub(crate) fn show(ctx: &egui::Context, view: &ViewModel, form: &mut ExportForm)
         .default_height(650.0)
         .max_width((ctx.content_rect().width() - 40.0).max(260.0))
         .max_height((ctx.content_rect().height() - 60.0).max(220.0))
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             ui.add_enabled_ui(matches!(view.modal, ModalView::None), |ui| {
                 actions = show_session(ui, view);
             });
@@ -41,7 +42,7 @@ pub(crate) fn show(ctx: &egui::Context, view: &ViewModel, form: &mut ExportForm)
             progress,
             cancellable,
         } => {
-            egui::Modal::new(egui::Id::new("take_session_busy")).show(ctx, |ui| {
+            egui::Modal::new(egui::Id::new("take_session_busy")).show_mirrored(ctx, |ui| {
                 ui.set_width(430.0_f32.min((ctx.content_rect().width() - 40.0).max(240.0)));
                 ui.heading(tr("take-session-title"));
                 // Cancel stays above progress and never implies immediate teardown.
@@ -78,7 +79,7 @@ pub(crate) fn show(ctx: &egui::Context, view: &ViewModel, form: &mut ExportForm)
                 .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 24.0));
             let response = egui::Modal::new(egui::Id::new("take_session_review"))
                 .area(area)
-                .show(ctx, |ui| {
+                .show_mirrored(ctx, |ui| {
                     ui.set_width(690.0_f32.min((ctx.content_rect().width() - 44.0).max(260.0)));
                     let reviewed = show_review(ui, candidate, form);
                     actions.commands.extend(reviewed.commands);

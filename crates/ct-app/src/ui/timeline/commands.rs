@@ -1,5 +1,6 @@
 //! Discrete timeline commands resolve scoped identities immediately before editing.
 use crate::app::EditorApp;
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 use ct_model::{ClipId, EditError, TrackId};
 
@@ -229,7 +230,7 @@ pub(super) fn ducking_editor(ctx: &egui::Context, app: &mut EditorApp) {
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             ui.add_enabled_ui(!app.is_focused_scope_locked(), |ui| {
                 super::audio::ducking_settings(ui, &track, &target, &mut actions)
             });

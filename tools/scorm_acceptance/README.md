@@ -38,8 +38,18 @@ pwsh -NoProfile -File tools/scorm_acceptance/validate-controls.ps1 `
 ```
 
 Current Preview archives lack those required controls and are refused by this
-check. Validate an actual export once the exact redistributable files are
-available. The tool's generated fixture is a parser and validation control.
+check. The exporter has an empty slot for them in
+`crates/ct-app/src/html_export/scorm_controls/` (see its README). Once filled,
+every SCORM export packages the three files after `imsmanifest.xml` and
+declares the two root schemas through `xsi:schemaLocation`. Pass `--controls`
+to `cli.py` for such exports.
+
+`cargo test -p ct-app --lib scorm_schemas` renders fresh quiz and no-quiz
+exports on Windows. It packages generated stand-in schemas and validates
+them with this tool under Windows PowerShell. It also checks refusal for wrong
+digests, an invalid manifest and a Preview package without controls. When the slot is
+filled, a second test validates fresh exports against the pinned approved
+files. The tool's generated fixture is a parser and validation control.
 Its schemas establish neither SCORM conformance nor permission to ship anything.
 Run `python tools/tests/scorm_controls.py pwsh` or use `powershell` to exercise
 the check under Windows PowerShell. Existing inventory and runtime checks remain

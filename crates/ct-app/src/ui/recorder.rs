@@ -4,6 +4,8 @@
 //! excluded from screen capture by default; remote visibility is optional. The
 //! window returns to the editor when the recording stops.
 
+use crate::ui::direction::GridExt as _;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -431,7 +433,7 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
     let mut start = false;
     let mut close = false;
     let mut select_region = false;
-    let modal = Modal::new(Id::new("recorder_dialog")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("recorder_dialog")).show_mirrored(ctx, |ui| {
         ui.set_width(500.0);
         ui.horizontal(|ui| {
             ui.label(RichText::new(icon::RECORD).size(22.0).color(brand::RECORD));
@@ -444,144 +446,189 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
         Grid::new("recorder_grid")
             .num_columns(2)
             .spacing([16.0, 10.0])
-            .show(ui, |ui| {
-                ui.label(tr("recorder-source"));
-                ui.horizontal(|ui| {
-                    ui.selectable_value(
-                        &mut dialog.kind,
-                        SourceKind::Display,
-                        format!("{}  {}", icon::MONITOR, tr("source-display")),
-                    );
-                    ui.selectable_value(
-                        &mut dialog.kind,
-                        SourceKind::Window,
-                        format!("{}  {}", icon::APP_WINDOW, tr("source-window")),
-                    );
-                    if ui
-                        .selectable_value(
-                            &mut dialog.kind,
-                            SourceKind::Region,
-                            format!("{}  {}", icon::SELECTION, tr("source-region")),
-                        )
-                        .clicked()
-                    {
-                        dialog.apply_preset();
-                    }
-                });
-                ui.end_row();
+            .show_in_direction(ui, |ui| {
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        ui.label(tr("recorder-source"));
+                    },
+                    |ui| {
+                        ui.horizontal(|ui| {
+                            ui.selectable_value(
+                                &mut dialog.kind,
+                                SourceKind::Display,
+                                format!("{}  {}", icon::MONITOR, tr("source-display")),
+                            );
+                            ui.selectable_value(
+                                &mut dialog.kind,
+                                SourceKind::Window,
+                                format!("{}  {}", icon::APP_WINDOW, tr("source-window")),
+                            );
+                            if ui
+                                .selectable_value(
+                                    &mut dialog.kind,
+                                    SourceKind::Region,
+                                    format!("{}  {}", icon::SELECTION, tr("source-region")),
+                                )
+                                .clicked()
+                            {
+                                dialog.apply_preset();
+                            }
+                        });
+                    },
+                );
 
                 match dialog.kind {
                     SourceKind::Display | SourceKind::Region => {
-                        ui.label(tr("source-display"));
-                        let monitors = &dialog.monitors;
-                        let label = |m: &MonitorInfo| {
-                            let duplicate = monitors
-                                .iter()
-                                .any(|other| other.device != m.device && other.name == m.name);
-                            format!(
-                                "{} – {} × {}",
-                                crate::preferences::monitor_label(&m.name, &m.device, duplicate),
-                                m.width,
-                                m.height
-                            )
-                        };
-                        let selected = dialog
-                            .monitor_info()
-                            .map(label)
-                            .unwrap_or_else(|| tr("recorder-pick-display"));
-                        let before = dialog.monitor;
-                        let response = egui::ComboBox::from_id_salt("rec_monitor")
-                            .width(320.0)
-                            .selected_text(selected)
-                            .show_choices(ui, |ui| {
-                                for m in &dialog.monitors {
-                                    ui.selectable_value(
-                                        &mut dialog.monitor,
-                                        Some(m.index),
-                                        label(m),
-                                    );
+                        crate::ui::direction::cells(
+                            ui,
+                            |ui| {
+                                ui.label(tr("source-display"));
+                            },
+                            |ui| {
+                                let monitors = &dialog.monitors;
+                                let label = |m: &MonitorInfo| {
+                                    let duplicate = monitors.iter().any(|other| {
+                                        other.device != m.device && other.name == m.name
+                                    });
+                                    format!(
+                                        "{} – {} × {}",
+                                        crate::preferences::monitor_label(
+                                            &m.name, &m.device, duplicate
+                                        ),
+                                        m.width,
+                                        m.height
+                                    )
+                                };
+                                let selected = dialog
+                                    .monitor_info()
+                                    .map(label)
+                                    .unwrap_or_else(|| tr("recorder-pick-display"));
+                                let before = dialog.monitor;
+                                let response = egui::ComboBox::from_id_salt("rec_monitor")
+                                    .width(320.0)
+                                    .selected_text(selected)
+                                    .show_choices(ui, |ui| {
+                                        for m in &dialog.monitors {
+                                            ui.selectable_value(
+                                                &mut dialog.monitor,
+                                                Some(m.index),
+                                                label(m),
+                                            );
+                                        }
+                                    })
+                                    .response;
+                                crate::ui::widgets::accessible_name(
+                                    &response,
+                                    &tr("source-display"),
+                                );
+                                if dialog.monitor != before {
+                                    dialog.apply_preset();
                                 }
-                            })
-                            .response;
-                        crate::ui::widgets::accessible_name(&response, &tr("source-display"));
-                        if dialog.monitor != before {
-                            dialog.apply_preset();
-                        }
-                        ui.end_row();
+                            },
+                        );
                     }
                     SourceKind::Window => {
-                        ui.label(tr("source-window"));
-                        let selected = dialog
-                            .window
-                            .and_then(|h| dialog.windows.iter().find(|w| w.handle == h))
-                            .map(|w| w.title.clone())
-                            .unwrap_or_else(|| tr("recorder-pick-window"));
-                        egui::ComboBox::from_id_salt("rec_window")
-                            .width(320.0)
-                            .selected_text(selected)
-                            .show_choices(ui, |ui| {
-                                for w in &dialog.windows {
-                                    let text = format!("{} ({})", w.title, w.process);
-                                    ui.selectable_value(&mut dialog.window, Some(w.handle), text);
-                                }
-                            });
-                        ui.end_row();
+                        crate::ui::direction::cells(
+                            ui,
+                            |ui| {
+                                ui.label(tr("source-window"));
+                            },
+                            |ui| {
+                                let selected = dialog
+                                    .window
+                                    .and_then(|h| dialog.windows.iter().find(|w| w.handle == h))
+                                    .map(|w| w.title.clone())
+                                    .unwrap_or_else(|| tr("recorder-pick-window"));
+                                egui::ComboBox::from_id_salt("rec_window")
+                                    .width(320.0)
+                                    .selected_text(selected)
+                                    .show_choices(ui, |ui| {
+                                        for w in &dialog.windows {
+                                            let text = format!("{} ({})", w.title, w.process);
+                                            ui.selectable_value(
+                                                &mut dialog.window,
+                                                Some(w.handle),
+                                                text,
+                                            );
+                                        }
+                                    });
+                            },
+                        );
                     }
                 }
 
                 if dialog.kind == SourceKind::Region {
-                    ui.label(tr("recorder-region-size"));
-                    ui.horizontal(|ui| {
-                        let before = dialog.region_preset;
-                        egui::ComboBox::from_id_salt("rec_region")
-                            .width(130.0)
-                            .selected_text(region_label(dialog.region_preset))
-                            .show_choices(ui, |ui| {
-                                for i in 0..REGION_PRESETS.len() {
-                                    ui.selectable_value(
-                                        &mut dialog.region_preset,
-                                        i,
-                                        region_label(i),
-                                    );
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("recorder-region-size"));
+                        },
+                        |ui| {
+                            ui.horizontal(|ui| {
+                                let before = dialog.region_preset;
+                                egui::ComboBox::from_id_salt("rec_region")
+                                    .width(130.0)
+                                    .selected_text(region_label(dialog.region_preset))
+                                    .show_choices(ui, |ui| {
+                                        for i in 0..REGION_PRESETS.len() {
+                                            ui.selectable_value(
+                                                &mut dialog.region_preset,
+                                                i,
+                                                region_label(i),
+                                            );
+                                        }
+                                    });
+                                if dialog.region_preset != before {
+                                    dialog.apply_preset();
                                 }
+                                let custom = REGION_PRESETS[dialog.region_preset].1.is_none();
+                                ui.add_enabled_ui(custom, |ui| {
+                                    for (i, label) in ["X", "Y", "W", "H"].iter().enumerate() {
+                                        ui.label(*label);
+                                        ui.add(
+                                            egui::DragValue::new(&mut dialog.region[i])
+                                                .range(0..=16384)
+                                                .speed(2),
+                                        );
+                                    }
+                                });
                             });
-                        if dialog.region_preset != before {
-                            dialog.apply_preset();
-                        }
-                        let custom = REGION_PRESETS[dialog.region_preset].1.is_none();
-                        ui.add_enabled_ui(custom, |ui| {
-                            for (i, label) in ["X", "Y", "W", "H"].iter().enumerate() {
-                                ui.label(*label);
-                                ui.add(
-                                    egui::DragValue::new(&mut dialog.region[i])
-                                        .range(0..=16384)
-                                        .speed(2),
-                                );
-                            }
-                        });
-                    });
-                    ui.end_row();
+                        },
+                    );
                     if dialog.monitor_info().is_some() && !dialog.region_fits_monitor() {
-                        ui.label("");
-                        ui.label(
-                            RichText::new(tr("recorder-region-invalid"))
-                                .small()
-                                .color(ui.visuals().error_fg_color),
+                        crate::ui::direction::cells(
+                            ui,
+                            |ui| {
+                                ui.label("");
+                            },
+                            |ui| {
+                                ui.label(
+                                    RichText::new(tr("recorder-region-invalid"))
+                                        .small()
+                                        .color(ui.visuals().error_fg_color),
+                                );
+                            },
                         );
-                        ui.end_row();
                     }
-                    ui.label(tr("recorder-region-selection"));
-                    select_region = ui
-                        .add_enabled(
-                            dialog.monitor_info().is_some(),
-                            egui::Button::new(tr("recorder-region-select")),
-                        )
-                        .clicked();
-                    ui.end_row();
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("recorder-region-selection"));
+                        },
+                        |ui| {
+                            select_region = ui
+                                .add_enabled(
+                                    dialog.monitor_info().is_some(),
+                                    egui::Button::new(tr("recorder-region-select")),
+                                )
+                                .clicked();
+                        },
+                    );
                 }
 
                 ui.label(tr("recorder-audio"));
-                ui.vertical(|ui| {
+                crate::ui::direction::vertical(ui, |ui| {
                     ui.horizontal(|ui| {
                         let has_microphone = !dialog.microphones.is_empty();
                         let toggle = ui.add_enabled(
@@ -644,31 +691,43 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
                 });
                 ui.end_row();
 
-                ui.label(tr("recorder-camera"));
-                dialog.webcam.show(ui);
-                ui.end_row();
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        ui.label(tr("recorder-camera"));
+                    },
+                    |ui| {
+                        dialog.webcam.show(ui);
+                    },
+                );
 
-                ui.label(tr("recorder-options"));
-                ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(tr("recorder-fps"));
-                        for fps in crate::settings::RecordingDefaults::FRAME_RATES {
-                            ui.selectable_value(&mut dialog.fps, fps, fps.to_string());
-                        }
-                    });
-                    if dialog.fps == ct_capture::HIGH_OUTPUT_FPS {
-                        ui.small(tr("recorder-fps-output-help"));
-                    }
-                    ui.checkbox(&mut dialog.countdown, tr("recorder-countdown"));
-                    ui.checkbox(&mut dialog.remote_visible, tr("recorder-remote-visible"));
-                    if dialog.remote_visible {
-                        ui.small(tr("recorder-remote-visible-help"));
-                    }
-                    ui.checkbox(&mut dialog.hardware, tr("export-hardware"));
-                    ui.checkbox(&mut dialog.keystrokes, tr("recorder-keystrokes"))
-                        .on_hover_text(tr("recorder-keystrokes-privacy"));
-                });
-                ui.end_row();
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        ui.label(tr("recorder-options"));
+                    },
+                    |ui| {
+                        crate::ui::direction::vertical(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(tr("recorder-fps"));
+                                for fps in crate::settings::RecordingDefaults::FRAME_RATES {
+                                    ui.selectable_value(&mut dialog.fps, fps, fps.to_string());
+                                }
+                            });
+                            if dialog.fps == ct_capture::HIGH_OUTPUT_FPS {
+                                ui.small(tr("recorder-fps-output-help"));
+                            }
+                            ui.checkbox(&mut dialog.countdown, tr("recorder-countdown"));
+                            ui.checkbox(&mut dialog.remote_visible, tr("recorder-remote-visible"));
+                            if dialog.remote_visible {
+                                ui.small(tr("recorder-remote-visible-help"));
+                            }
+                            ui.checkbox(&mut dialog.hardware, tr("export-hardware"));
+                            ui.checkbox(&mut dialog.keystrokes, tr("recorder-keystrokes"))
+                                .on_hover_text(tr("recorder-keystrokes-privacy"));
+                        });
+                    },
+                );
             });
         ui.add_space(6.0);
         let pause = app
@@ -700,7 +759,7 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
             .weak(),
         );
         ui.add_space(10.0);
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
             let can_start = dialog.settings(PathBuf::new()).is_some();
             let button = egui::Button::new(
                 RichText::new(format!("{}  {}", icon::RECORD, tr("recorder-start")))

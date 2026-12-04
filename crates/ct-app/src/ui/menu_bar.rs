@@ -20,37 +20,48 @@ pub fn show(ui: &mut egui::Ui, app: &mut EditorApp) {
         )
         .show(ui, |ui| {
             egui::MenuBar::new().ui(ui, |ui| {
-                hover::show(
-                    ui,
-                    &[
-                        "menu-file",
-                        "menu-edit",
-                        "menu-view",
-                        "menu-clip",
-                        "menu-export",
-                        "menu-help",
-                    ],
-                    |index, ui| match index {
-                        0 => file_menu(ui, app),
-                        1 => edit_menu(ui, app),
-                        2 => view_menu(ui, app),
-                        3 => clip_menu(ui, app),
-                        4 => {
-                            action_menu_item(ui, app, Action::Export);
-                            action_menu_item(ui, app, Action::BatchExport);
-                            action_menu_item(ui, app, Action::ExportFrame);
-                            action_menu_item(ui, app, Action::ExportScenePackage);
-                        }
-                        5 => {
-                            action_menu_item(ui, app, Action::CommandPalette);
-                            ui.separator();
-                            action_menu_item(ui, app, Action::About);
-                        }
-                        _ => unreachable!("fixed main menu index"),
-                    },
-                );
+                // Right to left, the menu titles start at the right edge.
+                if crate::ui::direction::is_rtl(ui.ctx()) {
+                    ui.with_layout(crate::ui::direction::leading(ui), |ui| main_menus(ui, app));
+                } else {
+                    main_menus(ui, app);
+                }
             });
         });
+}
+
+fn main_menus(ui: &mut egui::Ui, app: &mut EditorApp) {
+    hover::show(
+        ui,
+        &[
+            "menu-file",
+            "menu-edit",
+            "menu-view",
+            "menu-clip",
+            "menu-export",
+            "menu-help",
+        ],
+        |index, ui| match index {
+            0 => file_menu(ui, app),
+            1 => edit_menu(ui, app),
+            2 => view_menu(ui, app),
+            3 => clip_menu(ui, app),
+            4 => {
+                action_menu_item(ui, app, Action::Export);
+                action_menu_item(ui, app, Action::BatchExport);
+                action_menu_item(ui, app, Action::ExportFrame);
+                action_menu_item(ui, app, Action::ExportScenePackage);
+            }
+            5 => {
+                action_menu_item(ui, app, Action::CommandPalette);
+                ui.separator();
+                #[cfg(windows)]
+                action_menu_item(ui, app, Action::CheckForUpdates);
+                action_menu_item(ui, app, Action::About);
+            }
+            _ => unreachable!("fixed main menu index"),
+        },
+    );
 }
 
 fn file_menu(ui: &mut egui::Ui, app: &mut EditorApp) {
@@ -103,6 +114,7 @@ fn file_menu(ui: &mut egui::Ui, app: &mut EditorApp) {
     action_menu_item(ui, app, Action::Export);
     ui.separator();
     action_menu_item(ui, app, Action::Preferences);
+    action_menu_item(ui, app, Action::BackgroundRemovalModel);
     ui.separator();
     action_menu_item(ui, app, Action::Quit);
 }

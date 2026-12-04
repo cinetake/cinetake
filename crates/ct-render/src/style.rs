@@ -15,6 +15,8 @@ use crate::{FORMAT, Layer, LayerContent};
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayerStyle {
     pub chroma_key: Option<ChromaKeyStyle>,
+    /// Coverage from a mask picture of the same image (background removal).
+    pub alpha_mask: Option<AlphaMaskStyle>,
     pub color: Option<ColorStyle>,
     pub lut: Option<LutStyle>,
     pub custom_color: Option<CustomColor>,
@@ -40,6 +42,7 @@ impl Default for LayerStyle {
     fn default() -> Self {
         Self {
             chroma_key: None,
+            alpha_mask: None,
             color: None,
             lut: None,
             custom_color: None,
@@ -193,6 +196,56 @@ pub struct LutStyle {
     pub strength: f32,
 }
 
+/// One coverage value per pixel (0 = transparent, 255 = opaque), rows top to bottom.
+/// It spans the same picture as the layer's texture, so it is sampled at the layer's
+/// texture coordinates (crop and rotation included) and may have another resolution.
+#[derive(Clone)]
+pub struct MaskData {
+    /// Identifies the texture slot (e.g. the clip).
+    pub key: u64,
+    /// Changes whenever the values change; equal serials skip the upload.
+    pub serial: u64,
+    pub width: u32,
+    pub height: u32,
+    pub coverage: Arc<Vec<u8>>,
+}
+
+impl MaskData {
+    /// Whether the size is positive and the values fill it.
+    pub fn is_complete(&self) -> bool {
+        self.width > 0
+            && self.height > 0
+            && self.coverage.len() >= self.width as usize * self.height as usize
+    }
+}
+
+impl std::fmt::Debug for MaskData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MaskData")
+            .field("key", &self.key)
+            .field("serial", &self.serial)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish()
+    }
+}
+
+impl PartialEq for MaskData {
+    fn eq(&self, other: &Self) -> bool {
+        (self.key, self.serial, self.width, self.height)
+            == (other.key, other.serial, other.width, other.height)
+    }
+}
+
+/// Multiplies the layer's alpha by its mask's coverage, remapped so that mask values
+/// at or below `low` hide the picture and values at or above `high` keep it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AlphaMaskStyle {
+    pub mask: MaskData,
+    pub low: f32,
+    pub high: f32,
+}
+
 /// Shows only part of the layer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MaskStyle {
@@ -330,6 +383,14 @@ pub(crate) fn uniforms(layer: &Layer, style: &LayerStyle) -> StyleUniforms {
             0.0,
         ];
     }
+    if let Some(mask) = &style.alpha_mask {
+        // Spare lanes keep the 256-byte style uniform ABI.
+        let low = finite_bound(mask.low, -2.0, 2.0);
+        let high = finite_bound(mask.high, -2.0, 2.0).max(low + 1e-4);
+        u.key[3] = 1.0;
+        u.lut_min[3] = low;
+        u.lut_scale[3] = 1.0 / (high - low);
+    }
     if let Some(c) = style.color {
         u.color = [c.brightness, c.contrast, c.saturation, c.temperature];
         u.color2 = [c.gamma.max(0.01), 1.0, 0.0, 0.0];
@@ -374,6 +435,13 @@ struct CachedLut {
     last_used: u64,
 }
 
+struct CachedMask {
+    texture: wgpu::Texture,
+    bind_group: wgpu::BindGroup,
+    serial: u64,
+    last_used: u64,
+}
+
 /// Frames a LUT texture may stay unused before it is freed.
 const EVICT_AFTER_FRAMES: u64 = 240;
 
@@ -392,6 +460,10 @@ pub(crate) struct StyleRenderer {
     /// Bound for layers without a LUT.
     identity: CachedLut,
     luts: HashMap<u64, CachedLut>,
+    mask_layout: wgpu::BindGroupLayout,
+    /// Bound for layers without a mask (full coverage).
+    identity_mask: CachedMask,
+    masks: HashMap<u64, CachedMask>,
     /// Clears a rectangle of an offscreen texture.
     pub clear: wgpu::RenderPipeline,
     /// Vertical blur of the layer's alpha, moved and colored.
@@ -516,9 +588,35 @@ impl StyleRenderer {
                 },
             ],
         });
+        let mask_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("alpha mask"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("styled layer"),
-            bind_group_layouts: &[Some(layer_layout), Some(&style_layout), Some(&lut_layout)],
+            bind_group_layouts: &[
+                Some(layer_layout),
+                Some(&style_layout),
+                Some(&lut_layout),
+                Some(&mask_layout),
+            ],
             immediate_size: 0,
         });
         let pipeline = create_styled_pipeline(device, &pipeline_layout, &shader);
@@ -545,6 +643,20 @@ impl StyleRenderer {
         };
         let identity =
             Self::create_lut(device, queue, &lut_layout, &lut_sampler, &identity_data, 0);
+        let identity_mask = Self::create_mask(
+            device,
+            queue,
+            &mask_layout,
+            &lut_sampler,
+            &MaskData {
+                key: u64::MAX,
+                serial: 1,
+                width: 1,
+                height: 1,
+                coverage: Arc::new(vec![255]),
+            },
+            0,
+        );
         let premultiplied = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
         let effect = |layout, entry, blend| {
             crate::compositor::create_pipeline(device, layout, effect_shader, entry, blend)
@@ -559,6 +671,9 @@ impl StyleRenderer {
             lut_sampler,
             identity,
             luts: HashMap::new(),
+            mask_layout,
+            identity_mask,
+            masks: HashMap::new(),
             clear: effect(effect_layout, "fs_clear", None),
             shadow: effect(underlay_layout, "fs_shadow", premultiplied),
             glow: effect(underlay_layout, "fs_glow", premultiplied),
@@ -804,8 +919,125 @@ impl StyleRenderer {
         }
     }
 
+    fn create_mask(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+        mask: &MaskData,
+        frame: u64,
+    ) -> CachedMask {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("alpha mask"),
+            size: wgpu::Extent3d {
+                width: mask.width,
+                height: mask.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("alpha mask"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+        Self::upload_mask(queue, &texture, mask);
+        CachedMask {
+            texture,
+            bind_group,
+            serial: mask.serial,
+            last_used: frame,
+        }
+    }
+
+    fn upload_mask(queue: &wgpu::Queue, texture: &wgpu::Texture, mask: &MaskData) {
+        let (w, h) = (mask.width, mask.height);
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d::ZERO,
+                aspect: wgpu::TextureAspect::All,
+            },
+            &mask.coverage[..w as usize * h as usize],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(w),
+                rows_per_image: Some(h),
+            },
+            wgpu::Extent3d {
+                width: w,
+                height: h,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+
+    /// Uploads (or reuses) the texture of an alpha mask. Returns `false`, leaving the
+    /// layer at full coverage, when the mask is incomplete or larger than the device
+    /// allows.
+    pub fn prepare_mask(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mask: &MaskData,
+        frame: u64,
+    ) -> bool {
+        let limit = device.limits().max_texture_dimension_2d;
+        if !mask.is_complete() || mask.width > limit || mask.height > limit {
+            log::error!(
+                "alpha mask {} ({}x{}, {} bytes) cannot be uploaded",
+                mask.key,
+                mask.width,
+                mask.height,
+                mask.coverage.len()
+            );
+            return false;
+        }
+        match self.masks.get_mut(&mask.key) {
+            Some(cached)
+                if cached.texture.width() == mask.width
+                    && cached.texture.height() == mask.height =>
+            {
+                cached.last_used = frame;
+                if cached.serial != mask.serial {
+                    Self::upload_mask(queue, &cached.texture, mask);
+                    cached.serial = mask.serial;
+                }
+            }
+            _ => {
+                let cached = Self::create_mask(
+                    device,
+                    queue,
+                    &self.mask_layout,
+                    &self.lut_sampler,
+                    mask,
+                    frame,
+                );
+                self.masks.insert(mask.key, cached);
+            }
+        }
+        true
+    }
+
     /// Draws a styled layer: `content` is the layer's texture bind group, the offsets
     /// point at its layer and style uniform blocks.
+    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -813,28 +1045,51 @@ impl StyleRenderer {
         layer_offset: u32,
         style_offset: u32,
         lut: Option<u64>,
+        mask: Option<u64>,
         custom: Option<&wgpu::RenderPipeline>,
     ) {
         let lut = lut
             .and_then(|key| self.luts.get(&key))
             .unwrap_or(&self.identity);
+        let mask = mask
+            .and_then(|key| self.masks.get(&key))
+            .unwrap_or(&self.identity_mask);
         pass.set_pipeline(custom.unwrap_or(&self.pipeline));
         pass.set_bind_group(0, content, &[layer_offset]);
         pass.set_bind_group(1, &self.style_group, &[style_offset]);
         pass.set_bind_group(2, &lut.bind_group, &[]);
+        pass.set_bind_group(3, &mask.bind_group, &[]);
         pass.draw(0..4, 0..1);
     }
 
     pub fn evict_unused(&mut self, frame: u64) {
-        self.luts
-            .retain(|_, cached| frame.saturating_sub(cached.last_used) <= EVICT_AFTER_FRAMES);
+        let used = |last_used: u64| frame.saturating_sub(last_used) <= EVICT_AFTER_FRAMES;
+        self.luts.retain(|_, cached| used(cached.last_used));
+        self.masks.retain(|_, cached| used(cached.last_used));
     }
 
-    /// Drops every cached LUT texture (the identity LUT and pipelines stay).
+    /// Drops every cached LUT and mask texture (the identity textures and pipelines
+    /// stay).
     pub fn release_luts(&mut self) {
         if !self.luts.is_empty() {
             self.luts = HashMap::new();
         }
+        if !self.masks.is_empty() {
+            self.masks = HashMap::new();
+        }
+    }
+
+    /// Number of cached mask textures (for tests).
+    pub fn cached_masks(&self) -> usize {
+        self.masks.len()
+    }
+
+    /// Bytes of the cached mask textures (one per pixel).
+    pub fn retained_mask_bytes(&self) -> u64 {
+        self.masks
+            .values()
+            .map(|cached| u64::from(cached.texture.width()) * u64::from(cached.texture.height()))
+            .sum()
     }
 
     /// Number of cached LUT textures (for tests).

@@ -18,6 +18,7 @@ fn fixture(include_camera: bool, exposure: Time) -> (Project, ClipId) {
     clip.effects.motion_blur = Some(MotionBlur {
         exposure,
         include_camera,
+        include_content: false,
     });
     let id = project.timeline.insert_clip(0, clip).unwrap();
     (project, id)
@@ -71,6 +72,7 @@ fn camera_motion_default_false_preserves_literal_legacy_bytes_and_sample_policy(
     let mut exposure = MotionBlur {
         exposure: Time(18),
         include_camera: false,
+        include_content: false,
     };
     for (center, literal) in [
         (10, [10, 10, 10, 10, 10, 12, 14, 16, 18]),
@@ -195,6 +197,7 @@ fn camera_motion_used_version38_clone_undo_and_nested_owners_persist_exactly() {
     clip.effects.motion_blur = Some(MotionBlur {
         exposure: Time::ZERO,
         include_camera: true,
+        include_content: false,
     });
     wrapper.timeline.insert_clip(0, clip).unwrap();
     assert_eq!(

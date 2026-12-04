@@ -23,6 +23,7 @@ pub fn draw(ui: &mut Ui, app: &mut EditorApp, rect: Rect, viewport: Rect) {
     }
     let time = app.shown_time();
     app.sync_composition_levels();
+    let masks = app.mask_analysis.masks();
     let project = app.doc.project();
     let player = &mut app.player;
     let playing = player.is_playing();
@@ -38,10 +39,14 @@ pub fn draw(ui: &mut Ui, app: &mut EditorApp, rect: Rect, viewport: Rect) {
                     |id| player.frame(id),
                     SceneOptions {
                         audio_frame,
+                        background_masks: Some(&masks),
                         ..Default::default()
                     },
                 )
             });
+    // A clip without its mask is shown with its background, and says so.
+    let unmasked = masks.take_unavailable().is_some();
+    masks.finish_frame();
     let painter = ui.painter_at(viewport.intersect(ui.clip_rect()));
     if let Some(error) = cache.sample_error() {
         // The source scene is incomplete; never present it as a valid picture.
@@ -110,6 +115,27 @@ pub fn draw(ui: &mut Ui, app: &mut EditorApp, rect: Rect, viewport: Rect) {
         );
         egui::Frame::popup(&ui.ctx().global_style()).show(&mut status, |ui| {
             crate::composition_levels::show_status(ui, app, &levels);
+        });
+    }
+    if unmasked {
+        let text = match app.mask_analysis.progress() {
+            Some((fraction, _)) => ct_i18n::tr!(
+                "bgr-preview-analysing",
+                percent = (fraction * 100.0).round() as i64
+            ),
+            None => tr("bgr-preview-missing"),
+        };
+        let area = Rect::from_min_size(
+            rect.left_bottom() + egui::vec2(8.0, -44.0),
+            egui::vec2((rect.width() - 16.0).max(80.0), 36.0),
+        );
+        let mut status = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("background-mask-status")
+                .max_rect(area),
+        );
+        egui::Frame::popup(&ui.ctx().global_style()).show(&mut status, |ui| {
+            ui.label(text);
         });
     }
 }

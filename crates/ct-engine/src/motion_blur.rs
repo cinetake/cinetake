@@ -157,6 +157,23 @@ fn deferred_camera(
     center: crate::camera::CameraMap,
     center_rotation: f32,
 ) -> Result<Sampling, MotionBlurSampleFailure> {
+    let (transforms, max_scale) =
+        camera_ratios(cameras, center).ok_or(MotionBlurSampleFailure::InvalidTransform)?;
+    Ok(Sampling {
+        transforms,
+        max_scale,
+        center_rotation,
+        camera_motion: true,
+        defer_picture: true,
+    })
+}
+
+/// Canvas maps inv(C(center))*C(sample) and their greatest zoom ratio. The ordinary
+/// center camera is applied to the finished exposure later.
+fn camera_ratios(
+    cameras: [crate::camera::CameraMap; 9],
+    center: crate::camera::CameraMap,
+) -> Option<([Projective2; 9], f32)> {
     let max_scale = cameras
         .iter()
         .map(|camera| camera.scale / center.scale)
@@ -179,15 +196,108 @@ fn deferred_camera(
             .flat_map(|map| map.0.iter().flatten())
             .any(|value| !value.is_finite())
     {
-        return Err(MotionBlurSampleFailure::InvalidTransform);
+        return None;
     }
-    Ok(Sampling {
-        transforms,
-        max_scale,
-        center_rotation,
-        camera_motion: true,
-        defer_picture: true,
-    })
+    Some((transforms, max_scale))
+}
+
+/// Content-inclusive exposure: the clip's complete own picture is built at each of
+/// the nine owner-clock sample times. Decoded media pictures remain the center
+/// picture supplied by the frame callback; no source-video motion is estimated.
+pub(crate) struct ContentSampling {
+    pub times: [Time; 9],
+    cameras: [Projective2; 9],
+    /// Greatest sample camera zoom relative to the center camera (at least 1).
+    pub max_scale: f32,
+}
+
+/// None keeps the ordinary picture: no content option, zero exposure, an inactive
+/// center, or one repeated sample time without camera motion.
+pub(crate) fn content_sampling(
+    project: &Project,
+    clip: &Clip,
+    track: usize,
+    time: Time,
+    center_projection: crate::camera::CameraMap,
+    camera_enabled: bool,
+) -> Result<Option<ContentSampling>, MotionBlurSampleFailure> {
+    let Some(blur) = clip.effects.motion_blur.filter(|blur| blur.include_content) else {
+        return Ok(None);
+    };
+    if blur.exposure == Time::ZERO {
+        return Ok(None);
+    }
+    let Some(times) = blur.sample_times(time, clip.start, clip.duration) else {
+        return Ok(None);
+    };
+    let with_camera = blur.include_camera && camera_enabled;
+    let cameras = if with_camera {
+        crate::camera::exposure_maps(project, track, &times)
+            .ok_or(MotionBlurSampleFailure::InvalidCamera)?
+    } else {
+        [crate::camera::CameraMap::IDENTITY; 9]
+    };
+    let center_camera = cameras[4];
+    if with_camera && center_camera != center_projection {
+        return Err(MotionBlurSampleFailure::InvalidCamera);
+    }
+    let moving_camera = cameras.iter().any(|map| *map != center_camera);
+    if !moving_camera && times.iter().all(|sample| *sample == times[4]) {
+        return Ok(None);
+    }
+    if moving_camera
+        && super::composition::transition_effect(&project.timeline.tracks[track], clip, time)
+            .picture
+            .is_some_and(|picture| picture.frame() != Default::default())
+    {
+        // A center-time post effect would stay fixed on screen while the camera
+        // moves every sample picture. Refuse instead of showing that mismatch.
+        return Err(MotionBlurSampleFailure::UnsupportedPictureTransition);
+    }
+    let (cameras, max_scale) =
+        camera_ratios(cameras, center_camera).ok_or(MotionBlurSampleFailure::InvalidTransform)?;
+    Ok(Some(ContentSampling {
+        times,
+        cameras,
+        max_scale: max_scale.max(1.0),
+    }))
+}
+
+impl ContentSampling {
+    /// Nine canvas-space layer sets become nine equally sized pictures of their
+    /// common bounds. An empty set is a transparent sample that keeps its 1/9 weight.
+    pub fn picture(
+        &self,
+        samples: Vec<Vec<Layer>>,
+        raster_scale: f32,
+        texture_limit: u32,
+    ) -> Option<Layer> {
+        if samples.len() != 9 {
+            return None;
+        }
+        let limit = MAX_EDGE.min(texture_limit.max(1) as f32);
+        let mut union = Bounds::empty();
+        for layers in samples.iter().filter(|layers| !layers.is_empty()) {
+            let sample = bounds(layers)?;
+            union.include([sample.0[0], sample.0[1]]);
+            union.include([sample.0[2], sample.0[3]]);
+        }
+        let union = union.rounded()?;
+        let source_size = bounded_size(union.extent(), self.max_scale * raster_scale, limit);
+        let sources = samples
+            .into_iter()
+            .map(|mut layers| {
+                remap_layers(&mut layers, union.origin(), union.extent(), source_size);
+                Scene {
+                    size: source_size,
+                    background: [0.0; 4],
+                    layers,
+                }
+            })
+            .collect();
+        let quad = Projective2::affine(union.rect());
+        exposure_layer(sources, self.cameras.map(|camera| camera.then(quad)), limit)
+    }
 }
 
 impl Sampling {
@@ -233,28 +343,40 @@ impl Sampling {
         };
         let source_quad = Projective2::affine(source_bounds.rect());
         let quads = self.transforms.map(|transform| transform.then(source_quad));
-        let mut output = Bounds::empty();
-        for transform in quads {
-            for [u, v] in [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]] {
-                // A zero-scale sample is a point and contributes transparent pixels;
-                // it remains a member of the fixed nine-sample denominator.
-                output.include(transform.apply([u, v])?);
-            }
-        }
-        let output = output.rounded()?;
-        let size = bounded_size(output.extent(), 1.0, limit);
-        let to_output = exposure_remap(output.origin(), output.extent(), size);
-        let transforms = quads.map(|quad| to_output.then(quad.into()));
-        Some(Layer::new(
-            LayerContent::Exposure(Box::new(Exposure {
-                source: Box::new(source),
-                transforms,
-                size,
-                max_dimension: limit as u32,
-            })),
-            output.rect(),
-        ))
+        exposure_layer(vec![source], quads, limit)
     }
+}
+
+/// One output picture averaging `quads` (unit square to canvas) over one shared
+/// center picture or nine per-sample pictures given in sample order.
+fn exposure_layer(mut sources: Vec<Scene>, quads: [Projective2; 9], limit: f32) -> Option<Layer> {
+    let mut output = Bounds::empty();
+    for transform in quads {
+        for [u, v] in [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]] {
+            // A zero-scale sample is a point and contributes transparent pixels;
+            // it remains a member of the fixed nine-sample denominator.
+            output.include(transform.apply([u, v])?);
+        }
+    }
+    let output = output.rounded()?;
+    let size = bounded_size(output.extent(), 1.0, limit);
+    let to_output = exposure_remap(output.origin(), output.extent(), size);
+    let transforms = quads.map(|quad| to_output.then(quad.into()));
+    let source = match sources.len() {
+        1 => sources.remove(0),
+        9 => sources.remove(4),
+        _ => return None,
+    };
+    Some(Layer::new(
+        LayerContent::Exposure(Box::new(Exposure {
+            source: Box::new(source),
+            samples: sources,
+            transforms,
+            size,
+            max_dimension: limit as u32,
+        })),
+        output.rect(),
+    ))
 }
 
 #[derive(Clone, Copy)]
@@ -407,7 +529,9 @@ pub(crate) fn resize(exposure: &mut Exposure, target: [u32; 2]) {
         MAX_EDGE.min(exposure.max_dimension.max(1) as f32),
     );
     if size != exposure.source.size {
-        crate::composition::scale_scene_geometry(&mut exposure.source, size);
+        for source in exposure.sources_mut() {
+            crate::composition::scale_scene_geometry(source, size);
+        }
     }
 }
 
@@ -448,7 +572,9 @@ pub(crate) fn prepare_layer(layer: &mut Layer, viewport: [u32; 2]) {
         let sy = layer.transform.c.hypot(layer.transform.d) / exposure.size[1].max(1) as f32;
         let target = target_size(exposure.size, sx, sy, exposure.max_dimension);
         resize(exposure, target);
-        crate::camera::prepare_rasters(&mut exposure.source);
+        for source in exposure.sources_mut() {
+            crate::camera::prepare_rasters(source);
+        }
     }
 }
 
@@ -489,6 +615,7 @@ fn crop_output(layer: &mut Layer, viewport: [u32; 2]) {
         exposure.source.layers.clear();
         exposure.source.background = [0.0; 4];
         exposure.source.size = [1; 2];
+        exposure.samples.clear();
         exposure.size = [1; 2];
         exposure.transforms = [ExposureTransform([[0.0; 3]; 3]); 9];
         layer.transform = Affine2::rect([0.5; 2], [1.0; 2], 0.0);

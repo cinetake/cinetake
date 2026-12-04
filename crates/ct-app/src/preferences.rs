@@ -17,6 +17,7 @@ pub struct Draft {
     pub paths: PreferencePaths,
     pub recording: RecordingDefaults,
     pub performance: PerformancePreferences,
+    pub auto_check_updates: bool,
 }
 impl Draft {
     pub fn from_settings(settings: &Settings) -> Self {
@@ -26,6 +27,7 @@ impl Draft {
             paths: settings.paths.clone(),
             recording: settings.recording.clone(),
             performance: settings.performance.clone(),
+            auto_check_updates: settings.auto_check_updates,
         }
     }
     /// Merge at Apply, retaining shortcuts, recent files and favorites changed since opening.
@@ -36,6 +38,7 @@ impl Draft {
             paths: self.paths.clone(),
             recording: self.recording.clone(),
             performance: self.performance.clone(),
+            auto_check_updates: self.auto_check_updates,
             ..current.clone()
         }
     }
@@ -247,7 +250,11 @@ pub fn validate_and_save_merged(
     let Some(path) = settings_path else {
         return Ok(settings.clone());
     };
-    let saved = Draft::from_settings(settings).merge(&settings.merged_with_file(path, base));
+    let merged = settings.merged_with_file(path, base);
+    let mut saved = Draft::from_settings(settings).merge(&merged);
+    // The update opt-in merges like a panel toggle: unchanged here, another
+    // instance's newer choice on disk stays.
+    saved.auto_check_updates = merged.auto_check_updates;
     saved.save_to(path)?;
     Ok(saved)
 }
@@ -320,6 +327,49 @@ mod tests {
         let saved = validate_and_save_merged(&candidate, &current, Some(&path)).unwrap();
         assert!(saved.performance.auto_preview_proxies);
         assert_eq!(Settings::load_from(&path), Some(saved));
+    }
+    #[test]
+    fn update_check_opt_in_is_saved_reloaded_and_survives_another_instance() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("settings.json");
+        let mut original = Settings::default();
+        original.paths.recordings = Some(directory.path().join("recordings"));
+        original.paths.media_cache = Some(directory.path().join("cache"));
+        original.save_to(&path).unwrap();
+        assert!(!original.auto_check_updates, "off by default");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            !text.contains("auto_check_updates"),
+            "default is not written"
+        );
+
+        // Instance A opts in through the dialog.
+        let mut draft = Draft::from_settings(&original);
+        draft.auto_check_updates = true;
+        let candidate = draft.merge(&original);
+        let saved = validate_and_save_merged(&candidate, &original, Some(&path)).unwrap();
+        assert!(saved.auto_check_updates);
+        let reloaded = Settings::load_from(&path).unwrap();
+        assert!(reloaded.auto_check_updates);
+        assert_eq!(reloaded, saved);
+
+        // Instance B, loaded before A's change, applies an unrelated preference.
+        let mut draft = Draft::from_settings(&original);
+        draft.theme = crate::settings::ThemeChoice::Light;
+        let candidate = draft.merge(&original);
+        let saved = validate_and_save_merged(&candidate, &original, Some(&path)).unwrap();
+        assert!(saved.auto_check_updates, "A's opt-in stays");
+        assert_eq!(saved.theme, crate::settings::ThemeChoice::Light);
+
+        // Opting out again removes the field from the file.
+        let current = Settings::load_from(&path).unwrap();
+        let mut draft = Draft::from_settings(&current);
+        draft.auto_check_updates = false;
+        let candidate = draft.merge(&current);
+        validate_and_save_merged(&candidate, &current, Some(&path)).unwrap();
+        assert!(!Settings::load_from(&path).unwrap().auto_check_updates);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(!text.contains("auto_check_updates"));
     }
     #[test]
     fn invalid_folder_preserves_saved_settings_and_leaves_no_probe_file() {

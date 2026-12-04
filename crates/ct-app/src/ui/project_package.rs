@@ -1,5 +1,6 @@
 //! Portable project archives run on a cancellable worker, outside the UI thread.
 
+use crate::ui::direction::ShowMirrored as _;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -190,7 +191,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     if !state.is_busy() {
         return;
     }
-    let modal = egui::Modal::new(egui::Id::new("project-package")).show(ctx, |ui| {
+    let modal = egui::Modal::new(egui::Id::new("project-package")).show_mirrored(ctx, |ui| {
         ui.set_width(380.0);
         ui.heading(tr(if state.unpacking {
             "package-unpacking"

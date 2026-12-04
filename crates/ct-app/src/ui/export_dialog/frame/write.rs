@@ -2,20 +2,31 @@
 
 use super::FrameTask;
 use crate::export_presets::validate_destination;
-use ct_engine::export::{OutputFit, render_frame_with_fit_interruptible};
+use ct_engine::background_masks::BackgroundMasks;
+use ct_engine::export::{OutputFit, render_frame_with_masks};
 use image::ImageEncoder;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 impl FrameTask {
+    /// Without masks: a visible clip that removes its background refuses the frame.
     pub(crate) fn write(self, cancel: &AtomicBool) -> Result<(), String> {
+        self.write_with_masks(cancel, &BackgroundMasks::none())
+    }
+
+    pub(crate) fn write_with_masks(
+        self,
+        cancel: &AtomicBool,
+        background_masks: &BackgroundMasks,
+    ) -> Result<(), String> {
         self.write_with(cancel, |task, cancel| {
-            render_frame_with_fit_interruptible(
+            render_frame_with_masks(
                 &task.project,
                 task.time,
                 task.size,
                 OutputFit::Contain,
                 None,
                 cancel,
+                background_masks,
             )
             .map_err(crate::export_presets::localized_export_error)
         })

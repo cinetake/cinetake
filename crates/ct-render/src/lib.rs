@@ -24,8 +24,8 @@ mod target;
 pub use compositor::Compositor;
 pub use device::{GpuContext, HeadlessError, headless_device};
 pub use style::{
-    BorderStyle, ChromaKeyStyle, ColorStyle, CustomColor, CustomColorError, GlowStyle, LayerStyle,
-    LutData, LutStyle, MaskStyle, ShadowStyle, SpotlightStyle,
+    AlphaMaskStyle, BorderStyle, ChromaKeyStyle, ColorStyle, CustomColor, CustomColorError,
+    GlowStyle, LayerStyle, LutData, LutStyle, MaskData, MaskStyle, ShadowStyle, SpotlightStyle,
 };
 pub use target::{ReadbackError, RenderTarget};
 
@@ -327,16 +327,47 @@ mod tests {
 /// Fixed work per exposure output pixel; singular samples keep their zero contribution.
 pub const EXPOSURE_SAMPLES: usize = 9;
 
-/// One complete premultiplied center-time picture sampled through nine own transforms.
+/// Complete premultiplied pictures sampled through nine transforms and averaged.
 ///
-/// `source` is rendered once. Each transform maps its unit square into `size` pixels.
-/// A caller must bound source/output dimensions to its admitted render target limits.
-/// This is a representation of already-resolved geometry, not a source-time decoder.
+/// With empty `samples`, `source` is one center-time picture rendered once and read
+/// by all nine samples. Otherwise `samples` holds exactly eight further pictures:
+/// sample `i < 4` reads `samples[i]`, sample 4 reads `source` and sample `i > 4`
+/// reads `samples[i - 1]` (see [`Exposure::sample_source`]). Each transform maps
+/// its unit square into `size` pixels. A caller must bound source/output dimensions
+/// to its admitted render target limits. This is a representation of
+/// already-resolved pictures and geometry, not a source-time decoder.
 #[derive(Debug, Clone)]
 pub struct Exposure {
     pub source: Box<Scene>,
+    pub samples: Vec<Scene>,
     pub transforms: [ExposureTransform; EXPOSURE_SAMPLES],
     pub size: [u32; 2],
     /// Admitted texture edge retained through later camera/output resizing.
     pub max_dimension: u32,
+}
+
+impl Exposure {
+    /// The picture read by sample `index`; the center source when no distinct
+    /// per-sample pictures exist (or their count is malformed).
+    pub fn sample_source(&self, index: usize) -> &Scene {
+        if self.samples.len() != EXPOSURE_SAMPLES - 1 || index == EXPOSURE_SAMPLES / 2 {
+            return &self.source;
+        }
+        let slot = if index < EXPOSURE_SAMPLES / 2 {
+            index
+        } else {
+            index - 1
+        };
+        self.samples.get(slot).unwrap_or(&self.source)
+    }
+
+    /// Every distinct picture, center first.
+    pub fn sources(&self) -> impl Iterator<Item = &Scene> {
+        std::iter::once(&*self.source).chain(&self.samples)
+    }
+
+    /// Every distinct picture, center first.
+    pub fn sources_mut(&mut self) -> impl Iterator<Item = &mut Scene> {
+        std::iter::once(&mut *self.source).chain(&mut self.samples)
+    }
 }

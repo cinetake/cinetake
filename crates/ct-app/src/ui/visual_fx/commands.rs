@@ -18,12 +18,21 @@ pub enum Command {
     FinishFreeze,
     SampleFreeze,
     SetMotionCamera(bool),
+    SetMotionContent(bool),
+    /// Stops computing background removal masks (also the waiting ones).
+    CancelMasks,
+    /// Asks again for the selected clip's mask after it failed or was cancelled.
+    RetryMask,
 }
 
 impl Command {
     pub const ALL: &'static [Self] = &[
         Self::Reset(FxKind::ChromaKey),
         Self::Remove(FxKind::ChromaKey),
+        Self::Reset(FxKind::BackgroundRemoval),
+        Self::Remove(FxKind::BackgroundRemoval),
+        Self::CancelMasks,
+        Self::RetryMask,
         Self::Reset(FxKind::Color),
         Self::Remove(FxKind::Color),
         Self::Reset(FxKind::Lut),
@@ -50,6 +59,8 @@ impl Command {
         Self::SampleFreeze,
         Self::SetMotionCamera(true),
         Self::SetMotionCamera(false),
+        Self::SetMotionContent(true),
+        Self::SetMotionContent(false),
         Self::Preset(Preset::KeyGreen),
         Self::Preset(Preset::KeyBlue),
         Self::Preset(Preset::MaskRectangle),
@@ -77,6 +88,10 @@ impl Command {
             Self::SampleFreeze => "visual.freeze.sample".into(),
             Self::SetMotionCamera(true) => "visual.motion-blur.camera.include".into(),
             Self::SetMotionCamera(false) => "visual.motion-blur.camera.exclude".into(),
+            Self::SetMotionContent(true) => "visual.motion-blur.content.include".into(),
+            Self::SetMotionContent(false) => "visual.motion-blur.content.exclude".into(),
+            Self::CancelMasks => "visual.background-removal.cancel".into(),
+            Self::RetryMask => "visual.background-removal.retry".into(),
         }
     }
     pub fn label(self) -> String {
@@ -90,18 +105,45 @@ impl Command {
             Self::SampleFreeze => tr("fx-freeze-use-playhead"),
             Self::SetMotionCamera(true) => tr("fx-motion-include-camera"),
             Self::SetMotionCamera(false) => tr("fx-motion-exclude-camera"),
+            Self::SetMotionContent(true) => tr("fx-motion-include-content"),
+            Self::SetMotionContent(false) => tr("fx-motion-exclude-content"),
+            Self::CancelMasks => tr("fx-bgr-cancel"),
+            Self::RetryMask => tr("fx-bgr-retry"),
+        }
+    }
+    fn motion_option(
+        self,
+    ) -> Option<(
+        crate::ui::visual_fx_props::motion_camera::MotionOption,
+        bool,
+    )> {
+        use crate::ui::visual_fx_props::motion_camera::MotionOption;
+        match self {
+            Self::SetMotionCamera(value) => Some((MotionOption::Camera, value)),
+            Self::SetMotionContent(value) => Some((MotionOption::Content, value)),
+            _ => None,
         }
     }
     pub fn enabled(self, app: &EditorApp) -> bool {
-        if let Self::SetMotionCamera(include_camera) = self {
-            return crate::ui::visual_fx_props::motion_camera::available(app, include_camera);
+        if let Some((option, value)) = self.motion_option() {
+            return crate::ui::visual_fx_props::motion_camera::available(app, option, value);
         }
         if self == Self::FinishFreeze {
             return app.state.canvas.region_edit.is_some();
         }
+        if self == Self::CancelMasks {
+            return app.mask_analysis.busy();
+        }
         let Some(clip) = selected_clip(app) else {
             return false;
         };
+        if self == Self::RetryMask {
+            return FxKind::BackgroundRemoval.is_active(&clip.effects)
+                && matches!(
+                    crate::mask_analysis::clip_status(app, clip.id),
+                    crate::mask_analysis::ClipMask::Failed(_)
+                );
+        }
         let kind = match self {
             Self::Reset(kind) | Self::Remove(kind) => kind,
             Self::Preset(preset) => preset.kind(),
@@ -117,8 +159,17 @@ impl Command {
         if !self.enabled(app) {
             return;
         }
-        if let Self::SetMotionCamera(include_camera) = self {
-            crate::ui::visual_fx_props::motion_camera::set_selected(app, include_camera);
+        if let Some((option, value)) = self.motion_option() {
+            crate::ui::visual_fx_props::motion_camera::set_selected(app, option, value);
+            return;
+        }
+        if self == Self::CancelMasks {
+            app.mask_analysis.cancel_all();
+            return;
+        }
+        if self == Self::RetryMask {
+            let id = selected_clip(app).unwrap().id;
+            crate::mask_analysis::retry(app, id);
             return;
         }
         app.finish_live_edit();

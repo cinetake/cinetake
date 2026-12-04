@@ -49,6 +49,7 @@ fn deferred_camera_exposure_follows_center_matte_and_blur_matches_nine_ordinary_
     clip.effects.motion_blur = Some(MotionBlur {
         exposure: Time::from_millis(900),
         include_camera: true,
+        include_content: false,
     });
     clip.transitions.start = Some(Transition {
         kind: TransitionKind::Blur,

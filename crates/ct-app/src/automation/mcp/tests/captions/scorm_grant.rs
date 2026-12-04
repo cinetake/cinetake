@@ -81,7 +81,7 @@ fn history(f: &Fixture) -> (u64, Option<u64>, Option<u64>, bool) {
 fn contents(path: &Path) -> BTreeMap<String, Vec<u8>> {
     assert!(fs::metadata(path).unwrap().len() < 8 * 1024 * 1024);
     let mut archive = zip::ZipArchive::new(fs::File::open(path).unwrap()).unwrap();
-    assert_eq!(archive.len(), 13);
+    assert_eq!(archive.len(), package_entries());
     let mut files = BTreeMap::new();
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).unwrap();
@@ -96,13 +96,10 @@ fn contents(path: &Path) -> BTreeMap<String, Vec<u8>> {
                 "scorm12.js",
                 "scorm-bootstrap.js",
                 "imsmanifest.xml",
-                "imscp_rootv1p1p2.xsd",
-                "imsmd_rootv1p2p1.xsd",
-                "adlcp_rootv1p2.xsd",
-                "ims_xml.xsd",
                 "video.mp4"
             ]
             .contains(&name.as_str())
+                || installed_control(&name)
         );
         assert_eq!(entry.compression(), zip::CompressionMethod::Stored);
         assert!(entry.size() < 4 * 1024 * 1024);
@@ -175,14 +172,21 @@ fn zip32(path: &Path) {
     assert_eq!(&end[..4], b"PK\x05\x06");
     assert_eq!(u16::from_le_bytes(end[4..6].try_into().unwrap()), 0);
     assert_eq!(u16::from_le_bytes(end[6..8].try_into().unwrap()), 0);
-    assert_eq!(u16::from_le_bytes(end[8..10].try_into().unwrap()), 13);
-    assert_eq!(u16::from_le_bytes(end[10..12].try_into().unwrap()), 13);
+    let entries = package_entries();
+    assert_eq!(
+        u16::from_le_bytes(end[8..10].try_into().unwrap()) as usize,
+        entries
+    );
+    assert_eq!(
+        u16::from_le_bytes(end[10..12].try_into().unwrap()) as usize,
+        entries
+    );
     assert_eq!(u16::from_le_bytes(end[20..22].try_into().unwrap()), 0);
     let size = u32::from_le_bytes(end[12..16].try_into().unwrap()) as usize;
     let offset = u32::from_le_bytes(end[16..20].try_into().unwrap()) as usize;
     assert_eq!(offset.checked_add(size), Some(raw.len() - 22));
     let mut central = offset;
-    for _ in 0..13 {
+    for _ in 0..entries {
         let record = raw.get(central..central + 46).unwrap();
         assert_eq!(&record[..4], b"PK\x01\x02");
         assert!(u16::from_le_bytes(record[6..8].try_into().unwrap()) <= 20);
@@ -196,8 +200,24 @@ fn zip32(path: &Path) {
     assert_eq!(central, raw.len() - 22);
 }
 
+/// Nine Preview members plus the root control files once the slot is filled.
+fn package_entries() -> usize {
+    9 + crate::html_export::scorm_controls::INSTALLED.map_or(0, |_| 3)
+}
+
+/// A root control file is packaged only once approved files fill the slot.
+fn installed_control(name: &str) -> bool {
+    use crate::html_export::scorm_controls;
+    scorm_controls::INSTALLED.is_some() && scorm_controls::NAMES.contains(&name)
+}
+
 fn scorm(files: &BTreeMap<String, Vec<u8>>) {
     let manifest = std::str::from_utf8(&files["imsmanifest.xml"]).unwrap();
+    let controls = files.keys().filter(|name| installed_control(name)).count();
+    assert_eq!(
+        controls,
+        crate::html_export::scorm_controls::INSTALLED.map_or(0, |_| 3)
+    );
     assert!(manifest.contains("<schemaversion>1.2</schemaversion>"));
     assert_eq!(manifest.matches("<resource ").count(), 1);
     assert_eq!(manifest.matches("<item ").count(), 1);
@@ -205,12 +225,12 @@ fn scorm(files: &BTreeMap<String, Vec<u8>>) {
     assert!(manifest.contains("adlcp:scormtype=\"sco\" href=\"index.html\""));
     for name in files
         .keys()
-        .filter(|name| name.as_str() != "imsmanifest.xml" && !name.ends_with(".xsd"))
+        .filter(|name| name.as_str() != "imsmanifest.xml" && !installed_control(name))
     {
         assert!(manifest.contains(&format!("<file href=\"{name}\"/>")));
     }
     assert_eq!(manifest.matches("<file ").count(), 8);
-    assert!(manifest.contains("xsi:schemaLocation="));
+    assert_eq!(manifest.contains("schemaLocation"), controls != 0);
     for (name, expected) in RESOURCES {
         assert_eq!(
             files[name].as_slice(),

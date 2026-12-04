@@ -1,6 +1,6 @@
 # Builds a portable Windows package: dist/<name>/ and dist/<name>.zip
 #
-#   powershell -ExecutionPolicy Bypass -File tools/package.ps1 [-Version 0.1.0-alpha.1] -SpeechHelper <absolute verified ct-speech.exe>
+#   powershell -ExecutionPolicy Bypass -File tools/package.ps1 [-Version 0.1.0-alpha.1] [-UpdateFeedUrl <HTTPS URL>] -SpeechHelper <absolute verified ct-speech.exe>
 #
 # Optional Authenticode signing of cinetake.exe and cinetake-cli.exe (see package_signing.ps1):
 #   -SignCertificateThumbprint <sha1> -SignTimestampUrl <RFC 3161 URL> [-SignToolPath <signtool.exe>]
@@ -19,13 +19,21 @@ param(
     [string]$SignCertificateThumbprint = "",
     [string]$SignTimestampUrl = "",
     [string]$SignToolPath = "",
-    [switch]$SignTestCertificate
+    [switch]$SignTestCertificate,
+    [string]$UpdateFeedUrl = ""
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'package_helpers.ps1')
 . (Join-Path $PSScriptRoot 'package_speech.ps1')
 Assert-PackageVersion $Version
+if ($UpdateFeedUrl -ne '' -and (
+    $UpdateFeedUrl.Length -gt 2048 -or
+    $UpdateFeedUrl -cnotmatch '\Ahttps://(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?/[!-~]*\z' -or
+    $UpdateFeedUrl.Contains('\') -or $UpdateFeedUrl.Contains('#')
+)) {
+    throw 'UpdateFeedUrl must be an absolute HTTPS URL with a host and a path.'
+}
 $root = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $name = "Cinetake-$Version-windows-x64"
 $dist = Join-Path $root 'dist'
@@ -36,6 +44,8 @@ $originalLocation = Get-Location
 $originalFfmpeg = $env:FFMPEG_DIR
 $originalRustflags = $env:RUSTFLAGS
 $originalEncodedFlags = $env:CARGO_ENCODED_RUSTFLAGS
+$originalPackageVersion = $env:CINETAKE_PACKAGE_VERSION
+$originalUpdateFeedUrl = $env:CINETAKE_UPDATE_FEED_URL
 $stage = $null
 $speech = $null
 $turbo = $null
@@ -76,6 +86,8 @@ try {
     $env:RUSTFLAGS = $null
     $env:CARGO_ENCODED_RUSTFLAGS = @('-C', 'target-feature=+crt-static',
         "--remap-path-prefix=$root=/cinetake", "--remap-path-prefix=$cargoHome=/cargo") -join [string][char]0x1f
+    $env:CINETAKE_PACKAGE_VERSION = $Version
+    $env:CINETAKE_UPDATE_FEED_URL = if ($UpdateFeedUrl -ne '') { $UpdateFeedUrl } else { $null }
     # Explicit CLI paths override Cargo's environment/configuration defaults. Never
     # take an unrelated target/release executable left by an earlier developer build.
     cargo build --release -p ct-app --bins --target x86_64-pc-windows-msvc --target-dir $build
@@ -146,6 +158,8 @@ source code of the exact build for at least three years after distributing it.
         $env:FFMPEG_DIR = $originalFfmpeg
         $env:RUSTFLAGS = $originalRustflags
         $env:CARGO_ENCODED_RUSTFLAGS = $originalEncodedFlags
+        $env:CINETAKE_PACKAGE_VERSION = $originalPackageVersion
+        $env:CINETAKE_UPDATE_FEED_URL = $originalUpdateFeedUrl
         if ($null -ne $stage -and -not $stage.KeepForRecovery) {
             Remove-PackageTree $dist $stage.Root
         }

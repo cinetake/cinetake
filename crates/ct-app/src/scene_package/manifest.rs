@@ -87,7 +87,7 @@ pub(crate) enum ProvenanceStatus {
 #[serde(rename_all = "camelCase")]
 #[allow(
     dead_code,
-    reason = "Accepted provenance DTO forms; the initial writer authors whole-recording user declarations."
+    reason = "Accepted provenance DTO form; the recording writer never asserts as a generator."
 )]
 pub(crate) enum AssertionKind {
     User,
@@ -102,10 +102,6 @@ pub(crate) struct Assertion {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
-#[allow(
-    dead_code,
-    reason = "Accepted provenance DTO forms; the initial writer authors whole-recording user declarations."
-)]
 pub(crate) enum SegmentStream {
     Video(VideoStream),
     Audio(u8),
@@ -113,10 +109,6 @@ pub(crate) enum SegmentStream {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
-#[allow(
-    dead_code,
-    reason = "Accepted provenance DTO forms; the initial writer authors whole-recording user declarations."
-)]
 pub(crate) enum VideoStream {
     Video,
 }
@@ -218,6 +210,15 @@ pub(super) fn invalid(field: &'static str) -> io::Error {
 /// Validate declared output bounds; the caller still verifies actual encoded media.
 pub(crate) fn validate_output_metadata(value: &RecordingMetadata) -> io::Result<()> {
     validate::metadata(value)
+}
+/// Validate rights, provenance and language as a user declared them, with the
+/// rules a full recording applies, before anything is rendered or packaged.
+pub(crate) fn validate_declarations(
+    rights: &Rights,
+    provenance: &Provenance,
+    language: Option<&str>,
+) -> io::Result<()> {
+    validate::declarations(rights, provenance, language)
 }
 
 /// Shared explicit date-time syntax. Keep the declared offset verbatim; callers

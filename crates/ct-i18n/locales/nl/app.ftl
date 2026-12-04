@@ -2117,6 +2117,8 @@ scene-package-unknown = Herkomst onbekend
 scene-package-nonsynthetic = Ik verklaar dat deze opname niet synthetisch is
 scene-package-synthetic = Ik verklaar dat deze opname synthetische inhoud bevat
 scene-package-declarer = Naam van de verklarende gebruiker
+scene-package-confirmer = Naam van de persoon die de AI-gegevens bevestigt
+scene-package-confirmer-required = Het pakket vermeldt de door AI gegenereerde delen van de opname en wie dat bevestigt. Voer je naam in om het pakket te maken.
 scene-package-reason = Redencode voor synthetische inhoud (kleine letters en koppeltekens)
 scene-package-deepfake = Besluit over openbaarmaking van deepfakes
 scene-package-genai = Besluit over openbaarmaking van generatieve AI op YouTube
@@ -2232,6 +2234,8 @@ take-session-reviewed = Ik heb alle uitgaande takes, toewijzingen, versies, form
 take-session-rights-note = Deze verklaringen gelden voor alle gerenderde takes in dit pakket. Toestemming om een apart bestand verder te verspreiden staat los van toestemming om de bronnen ervan te bewerken, te renderen of te publiceren.
 take-session-redistributable = Ik geef toestemming om de gerenderde takes in dit pakket als aparte bestanden verder te verspreiden
 take-session-license-limit = De bijgevoegde UTF8-licentie mag niet groter zijn dan 1 MiB.
+take-session-declarer-required = Een herkomstverklaring heeft de naam van de verklarende gebruiker nodig.
+take-session-declarations-invalid = Controleer rechten en herkomst: licentie en bron van de rechten mogen niet leeg zijn, de redencode bevat alleen kleine letters, cijfers en koppeltekens, en een bijgevoegde licentie mag niet leeg zijn.
 take-session-provenance = Herkomstverklaringen voor de uitvoer
 take-session-unmarked-only = De onderstaande verklaring geldt alleen voor takes zonder markering in het gerenderde bestand.
 take-session-provenance-note = Onbekend is de standaard. Namen, opnamemethoden en bestandshashes bewijzen geen herkomst. De toepassing bevestigt niet de echtheid van je uitdrukkelijke verklaringen.
@@ -2496,6 +2500,9 @@ fx-motion-camera-transition-unavailable = Deze beeld-/3D-overgang met bewegende 
 fx-motion-exclude-camera = Compositiecamera uitsluiten
 
 fx-motion-camera-blur-note = Vervagingsovergangen ondersteunen cameravervaging alleen als de bemonsterde positie, schaal en rotatie van de clip gelijk blijven.
+fx-motion-include-content = Geanimeerde inhoud meenemen
+fx-motion-exclude-content = Geanimeerde inhoud uitsluiten
+fx-motion-content-scope = Tekent de hele clip opnieuw bij elk belichtingsmonster: dekking, bijsnijden, hoekpunten, eenvoudige overgangen, cursor, tekst- en Lottie-animatie en beweging in groepen. Videobeelden blijven het beeld bij de afspeelkop, dus beweging in de video verandert niet. Renderen kan tot negen keer langer duren.
 
 # Explicit offline HTML automation grant.
 automation-grant-html = HTML-bestemming kiezen…
@@ -2646,3 +2653,14 @@ project-import-issue-io-011 = De bestemming kan niet worden gebruikt: ze bestaat
 project-import-issue-io-012 = De projectmap kon niet worden gemaakt.
 project-import-issue-limit = Het pakket overschrijdt een limiet van deze import.
 project-import-issue-cancelled = Geannuleerd.
+
+# Windows application updates
+action-check-for-updates = Controleren op updates
+prefs-auto-check-updates = Bij het opstarten automatisch controleren op updates
+updates-checking = Controleren op updates…
+updates-available = Versie { $version } is beschikbaar.
+updates-open-release = Downloadpagina openen
+updates-current = Je gebruikt de nieuwste versie.
+updates-unconfigured = Voor deze build is geen updatebron ingesteld.
+updates-failed = Controleren op updates is mislukt. Probeer het later opnieuw.
+updates-available-notice = Versie { $version } is beschikbaar. Open Help → Controleren op updates.

@@ -9,12 +9,14 @@ exclude = ["vendor/wgpu-hal", "vendor/cpal"]
 wgpu-hal = { path = "vendor/wgpu-hal" }
 # Honor WASAPI silent capture packets; see vendor/cpal/PATCHES.md.
 cpal = { path = "vendor/cpal" }
+# Bidirectional (right-to-left) text layout; see vendor/epaint/PATCHES.md.
+epaint = { path = "vendor/epaint" }
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-rust-version = "1.90"
+rust-version = "1.91"
 authors = ["Cinetake contributors"]
 publish = false
 
@@ -29,6 +31,7 @@ ct-engine = { path = "crates/ct-engine" }
 ct-render = { path = "crates/ct-render" }
 ct-capture = { path = "crates/ct-capture" }
 ct-draw = { path = "crates/ct-draw" }
+ct-segment = { path = "crates/ct-segment" }
 
 # UI
 eframe = { version = "0.36.2", default-features = false, features = ["accesskit", "default_fonts", "wgpu", "x11", "wayland"] }
@@ -42,6 +45,8 @@ fluent-bundle = "0.16"
 fluent-syntax = "0.12"
 unic-langid = { version = "0.9", features = ["macros"] }
 sys-locale = "0.3"
+# Paragraph direction of right-to-left messages (same version as epaint and cosmic-text).
+unicode-bidi = "0.3.18"
 
 # Rendering (same wgpu version as egui-wgpu)
 wgpu = "30"
@@ -56,6 +61,9 @@ cosmic-text = { version = "0.19", default-features = false, features = ["std", "
 ffmpeg-next = "9.0"
 cpal = "0.18"
 rtrb = "0.4"
+
+# Segmentation (pure Rust ONNX inference; tract 0.23 needs Rust 1.91)
+tract-onnx = { version = "=0.23.11", default-features = false }
 
 # Audio processing
 nnnoiseless = { version = "0.5.2", default-features = false }

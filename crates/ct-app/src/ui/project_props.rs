@@ -1,6 +1,7 @@
 //! Project settings in the properties panel, shown while nothing is selected: the
 //! canvas, its background color and the watermark.
 
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use std::path::PathBuf;
 
@@ -100,26 +101,41 @@ fn canvas(ui: &mut Ui, app: &mut EditorApp, palette: &Palette) {
     Grid::new("project_canvas")
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            weak(ui, "prop-canvas", palette);
+        .show_in_direction(ui, |ui| {
+            // Right to left, the labels take the right column.
+            use crate::ui::direction::cells;
             let [w, h] = settings.canvas;
-            ui.label(RichText::new(format!("{w} × {h}")).monospace());
-            ui.end_row();
-
-            weak(ui, "prop-frame-rate", palette);
-            ui.label(RichText::new(format!("{} fps", settings.frame_rate.label())).monospace());
-            ui.end_row();
-
-            weak(ui, "prop-canvas-color", palette);
+            cells(
+                ui,
+                |ui| weak(ui, "prop-canvas", palette),
+                |ui| {
+                    ui.label(RichText::new(format!("{w} × {h}")).monospace());
+                },
+            );
+            cells(
+                ui,
+                |ui| weak(ui, "prop-frame-rate", palette),
+                |ui| {
+                    ui.label(
+                        RichText::new(format!("{} fps", settings.frame_rate.label())).monospace(),
+                    );
+                },
+            );
             let mut color = settings.background;
-            if crate::ui::widgets::color_button(ui, &mut color, &tr("prop-canvas-color")).changed()
-            {
+            let changed = cells(
+                ui,
+                |ui| weak(ui, "prop-canvas-color", palette),
+                |ui| {
+                    crate::ui::widgets::color_button(ui, &mut color, &tr("prop-canvas-color"))
+                        .changed()
+                },
+            );
+            if changed {
                 change(app, true, "Canvas color", |p| {
                     p.settings.background = color;
                     Ok(())
                 });
             }
-            ui.end_row();
         });
     if ui.button(tr("project-format-title")).clicked() {
         crate::project_format::open(app);
@@ -139,7 +155,7 @@ fn watermark(ui: &mut Ui, app: &mut EditorApp, palette: &Palette) {
     Grid::new("project_watermark")
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             weak(ui, "watermark-show", palette);
             let mut enabled = wm.enabled;
             if crate::ui::widgets::row_checkbox(ui, &mut enabled, &tr("watermark-show")).changed() {

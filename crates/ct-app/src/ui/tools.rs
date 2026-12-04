@@ -3,7 +3,7 @@
 use ct_i18n::tr;
 use egui::text::LayoutJob;
 use egui::{
-    Align, Align2, FontId, Frame, Margin, Panel, Response, RichText, ScrollArea, Sense, Stroke,
+    Align, Align2, FontId, Frame, Margin, Response, RichText, ScrollArea, Sense, Stroke,
     StrokeKind, Ui, vec2,
 };
 use egui_phosphor::regular as icon;
@@ -79,7 +79,7 @@ const TAB_HEIGHT: f32 = 58.0;
 
 pub fn show(ui: &mut Ui, app: &mut EditorApp) {
     let palette = Palette::of(ui);
-    Panel::left("tool_tabs")
+    crate::ui::direction::start_panel(ui.ctx(), "tool_tabs")
         .exact_size(TAB_STRIP_WIDTH)
         .resizable(false)
         .frame(
@@ -107,7 +107,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
         });
 
     if app.settings.show_tools {
-        Panel::left("tool_drawer")
+        crate::ui::direction::start_panel(ui.ctx(), "tool_drawer")
             .resizable(true)
             .default_size(280.0)
             .min_size(220.0)
@@ -118,7 +118,9 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
                     .inner_margin(Margin::symmetric(12, 10))
                     .stroke(Stroke::new(1.0, palette.border)),
             )
-            .show(ui, |ui| drawer(ui, app, &palette));
+            .show(ui, |ui| {
+                crate::ui::direction::content(ui, |ui| drawer(ui, app, &palette));
+            });
     }
 }
 
@@ -136,8 +138,15 @@ fn tool_tab(ui: &mut Ui, tool: Tool, selected: bool, palette: &Palette) -> Respo
         let bg_rect = rect.shrink2(vec2(2.0, 2.0));
         if selected {
             painter.rect_filled(bg_rect, 8, palette.tab_selected);
+            // The bar marks the outer edge, which is the right edge when the tabs
+            // sit on the right in right-to-left languages.
+            let bar_x = if crate::ui::direction::is_rtl(ui.ctx()) {
+                bg_rect.max.x - 3.0
+            } else {
+                bg_rect.min.x
+            };
             let bar = egui::Rect::from_min_size(
-                bg_rect.min + vec2(0.0, 10.0),
+                egui::pos2(bar_x, bg_rect.min.y + 10.0),
                 vec2(3.0, bg_rect.height() - 20.0),
             );
             painter.rect_filled(bar, 2, palette.accent);

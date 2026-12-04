@@ -31,10 +31,12 @@ pub(super) fn show(ui: &mut Ui, keys: &[&str], mut contents: impl FnMut(usize, &
     {
         Popup::open_id(ui.ctx(), ids[index]);
     }
+    let align = crate::ui::direction::menu_align(ui.ctx());
     for (index, response) in buttons.iter().enumerate() {
         Popup::menu(response)
             .id(ids[index])
-            .show(|ui| contents(index, ui));
+            .align(align)
+            .show(|ui| crate::ui::direction::content(ui, |ui| contents(index, ui)));
     }
     if before != open(ui, &ids) {
         // Correct the active header's styling/accessibility in the final pass.

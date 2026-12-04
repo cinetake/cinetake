@@ -13,6 +13,7 @@ pub(crate) use document_leave::{
 mod filler_candidates;
 mod ids;
 mod panel;
+pub mod prediction_export;
 pub(crate) mod range;
 pub(crate) mod removal;
 pub(crate) mod reviewed_cut;

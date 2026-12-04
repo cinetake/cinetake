@@ -26,12 +26,14 @@ fn motion_blur_raw_read_keeps_none_zero_camera_and_invalid_legacy_ticks_exact() 
         clip.effects.motion_blur = Some(MotionBlur {
             exposure: Time(exposure),
             include_camera,
+            include_content: false,
         });
         assert_eq!(
             inspect(&clip),
             ClipMotionBlur::Saved {
                 exposure: I64(exposure),
-                include_camera
+                include_camera,
+                include_content: false
             }
         );
         assert!(clip.effects.motion_blur.is_some());

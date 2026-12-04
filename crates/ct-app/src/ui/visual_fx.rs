@@ -8,8 +8,8 @@ use ct_engine::layer_style::has_visual_effects;
 use ct_engine::lut::LutError;
 use ct_i18n::tr;
 use ct_model::effects::{
-    Border, COLOR_PRESETS, ChromaKey, ColorAdjust, DeviceFrame, DropShadow, FreezeRegion, Glow,
-    LutFilter, Mask, MotionBlur, RoundedCorners, VisualEffects,
+    BackgroundRemoval, Border, COLOR_PRESETS, ChromaKey, ColorAdjust, DeviceFrame, DropShadow,
+    FreezeRegion, Glow, LutFilter, Mask, MotionBlur, RoundedCorners, VisualEffects,
 };
 use ct_model::{Clip, ClipId, EditError, Time};
 use egui::text::LayoutJob;
@@ -29,6 +29,7 @@ pub mod commands;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FxKind {
     ChromaKey,
+    BackgroundRemoval,
     Color,
     Lut,
     Mask,
@@ -42,8 +43,9 @@ pub enum FxKind {
 }
 
 impl FxKind {
-    pub const ALL: [FxKind; 11] = [
+    pub const ALL: [FxKind; 12] = [
         FxKind::ChromaKey,
+        FxKind::BackgroundRemoval,
         FxKind::Color,
         FxKind::Lut,
         FxKind::Mask,
@@ -59,6 +61,7 @@ impl FxKind {
     pub fn icon(self) -> &'static str {
         match self {
             FxKind::ChromaKey => icon::DROP_SLASH,
+            FxKind::BackgroundRemoval => icon::USER_FOCUS,
             FxKind::Color => icon::CIRCLE_HALF_TILT,
             FxKind::Lut => icon::SWATCHES,
             FxKind::Mask => icon::SELECTION,
@@ -76,6 +79,7 @@ impl FxKind {
     pub fn label(self) -> &'static str {
         match self {
             FxKind::ChromaKey => "visual-fx-chroma-key",
+            FxKind::BackgroundRemoval => "visual-fx-background-removal",
             FxKind::Color => "visual-fx-color",
             FxKind::Lut => "visual-fx-lut",
             FxKind::Mask => "visual-fx-mask",
@@ -93,6 +97,7 @@ impl FxKind {
     fn hint(self) -> &'static str {
         match self {
             FxKind::ChromaKey => "visual-fx-chroma-key-hint",
+            FxKind::BackgroundRemoval => "visual-fx-background-removal-hint",
             FxKind::Color => "visual-fx-color-hint",
             FxKind::Lut => "visual-fx-lut-hint",
             FxKind::Mask => "visual-fx-mask-hint",
@@ -110,7 +115,8 @@ impl FxKind {
     /// (freeze frames included), the others any picture of the clip's own.
     pub fn applies_to(self, clip: &Clip) -> bool {
         match self {
-            FxKind::FreezeRegion => {
+            // Masks are computed from the moving pictures of a video file.
+            FxKind::FreezeRegion | FxKind::BackgroundRemoval => {
                 clip.can_be_still() && matches!(clip.source, ct_model::ClipSource::Media { .. })
             }
             FxKind::MotionBlur => MotionBlur::supports(&clip.source),
@@ -121,6 +127,7 @@ impl FxKind {
     pub fn is_active(self, fx: &VisualEffects) -> bool {
         match self {
             FxKind::ChromaKey => fx.chroma_key.is_some(),
+            FxKind::BackgroundRemoval => fx.background_removal.is_some(),
             FxKind::Color => fx.color.is_some(),
             FxKind::Lut => fx.lut.is_some(),
             FxKind::Mask => fx.mask.is_some(),
@@ -137,6 +144,7 @@ impl FxKind {
     pub fn remove(self, fx: &mut VisualEffects) {
         match self {
             FxKind::ChromaKey => fx.chroma_key = None,
+            FxKind::BackgroundRemoval => fx.background_removal = None,
             FxKind::Color => fx.color = None,
             FxKind::Lut => fx.lut = None,
             FxKind::Mask => fx.mask = None,
@@ -155,6 +163,7 @@ impl FxKind {
     pub fn reset(self, fx: &mut VisualEffects) {
         match self {
             FxKind::ChromaKey => fx.chroma_key = Some(ChromaKey::default()),
+            FxKind::BackgroundRemoval => fx.background_removal = Some(BackgroundRemoval::default()),
             FxKind::Color => fx.color = Some(ColorAdjust::NEUTRAL),
             FxKind::Lut => {
                 if let Some(lut) = &mut fx.lut {
@@ -516,13 +525,20 @@ mod tests {
             ClipSource::Annotation(Box::new(Annotation::text("Hi"))),
             None,
         );
-        let freeze = FxKind::FreezeRegion;
-        assert!(freeze.applies_to(&video) && freeze.applies_to(&still));
-        for other in [&picture, &sound, &color, &text, &group] {
-            assert!(!freeze.applies_to(other), "{:?}", other.source);
+        // Background removal is computed from the moving pictures of a video file too.
+        let video_only = [FxKind::FreezeRegion, FxKind::BackgroundRemoval];
+        for freeze in video_only {
+            assert!(freeze.applies_to(&video) && freeze.applies_to(&still));
+            for other in [&picture, &sound, &color, &text, &group] {
+                assert!(
+                    !freeze.applies_to(other),
+                    "{freeze:?} on {:?}",
+                    other.source
+                );
+            }
         }
         // The other effects go on every clip with a picture of its own.
-        for kind in FxKind::ALL.into_iter().filter(|k| *k != freeze) {
+        for kind in FxKind::ALL.into_iter().filter(|k| !video_only.contains(k)) {
             for c in [&video, &still, &picture, &color] {
                 assert!(kind.applies_to(c), "{kind:?} on {:?}", c.source);
             }

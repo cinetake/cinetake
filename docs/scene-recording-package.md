@@ -2,8 +2,11 @@
 
 Windows **Export → Recording Scene Package** is the first technical B1 writer
 for the private format1.0 `recording-basic-1` contract. It is separate from a
-packed project, SCORM, and the later Cineplot shot/take interchange. No Cineplot
-receiver or productive finished-video return is delivered by this increment.
+packed project, SCORM, and the Cineplot shot/take interchange. It is the
+intended vehicle for returning a finished video to Cineplot (first extension
+after INT-01). Cineplot has no `recording` import yet; the open receiver,
+conflict and size questions are in the coordination message
+`20261204T150825Z-claude-CT-SP-01-rueckweg-q4m8`.
 
 ## User route
 
@@ -65,8 +68,19 @@ and a complete presented duration of at most 24 hours. Capture is bounded to
 64 MiB project JSON and 4096 resources. Packages use a 20 GiB uncompressed budget,
 16 MiB manifest budget and at most 1 MiB license text. These are not RSS or latency
 guarantees. Unknown provenance and unreviewed disclosure are defaults; declarations
-are explicit user statements. Separate-file redistribution is not a source license
-or permission to edit, render or publish. No imported provenance model is added.
+are explicit user statements. When the recording evaluates imported synthetic
+media (an imported Scene Package's statements, project format 50), the medium is
+`synthetic` with the reasons the MP4 is marked for. `segments` give the picture
+by presented frame and the sound by played samples, both on the recording's
+clock. A segment can reach into the last partial frame, and `segmentsComplete`
+stays absent. `assertedBy` is the person who confirms the outgoing review, as
+`user`. Cinetake never asserts as a generator. The review asks for that name
+and keeps Confirm disabled until it is given. A sound clip whose medium names
+segments of its own, and a nested group, count over all their played samples.
+A segment may then be longer than the synthetic sound in it, never shorter.
+If the segments do not account for every marked reason or do not fit the file,
+the statement covers the whole recording. Separate-file redistribution is not a source license
+or permission to edit, render or publish.
 
 Focused Windows checks cover package/store/capture/async ownership, native
 H264/AAC clocks, actual Prepare/Review/TextEdit/acknowledgement/Confirm controls,

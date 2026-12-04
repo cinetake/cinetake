@@ -1,5 +1,6 @@
 //! Probe replacement files off the UI thread, then commit a checked root edit.
 
+use crate::ui::direction::ShowMirrored as _;
 use std::path::PathBuf;
 
 use crossbeam_channel::{Receiver, bounded};
@@ -160,7 +161,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     };
     let mut apply = false;
     let mut cancel = false;
-    let modal = Modal::new(Id::new("replace-media-dialog")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("replace-media-dialog")).show_mirrored(ctx, |ui| {
         ui.set_max_width(480.0);
         ui.heading(tr("replace-title"));
         ui.label(&dialog.original.name);

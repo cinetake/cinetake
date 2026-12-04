@@ -271,7 +271,7 @@ fn package_batch(
             created_at,
             generator_name: ct_brand::APP_NAME.into(),
             generator_version: ct_brand::APP_VERSION.into(),
-            language: (!form.language.trim().is_empty()).then(|| form.language.trim().to_owned()),
+            language: language(form),
             based_on: package::BasedOn {
                 package_id: plan.based_on.package_id.clone(),
                 project_ref: plan.based_on.project_ref.clone(),
@@ -401,6 +401,55 @@ pub(super) fn publish(
     }
 }
 
+/// Why the form's declarations cannot be written as they stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum DeclarationProblem {
+    /// A provenance declaration without the declaring user's name.
+    DeclarerMissing,
+    /// Anything else the shared manifest rules or the licence attachment refuse.
+    Invalid,
+}
+impl DeclarationProblem {
+    pub fn message_key(self) -> &'static str {
+        match self {
+            Self::DeclarerMissing => "take-session-declarer-required",
+            Self::Invalid => "take-session-declarations-invalid",
+        }
+    }
+}
+
+/// Check the declarations exactly as `package_batch` would write them, with the
+/// shared manifest rules, before a job renders or packages anything.
+pub(super) fn check_declarations(form: &panel::ExportForm) -> Result<(), DeclarationProblem> {
+    if form.provenance != panel::Provenance::Unknown && form.declarer.trim().is_empty() {
+        return Err(DeclarationProblem::DeclarerMissing);
+    }
+    if form.attach_license
+        && (form.license_text.is_empty() || form.license_text.len() > package::MAX_LICENSE)
+    {
+        return Err(DeclarationProblem::Invalid);
+    }
+    manifest::validate_declarations(&rights(form), &provenance(form), language(form).as_deref())
+        .map_err(|_| DeclarationProblem::Invalid)
+}
+
+/// The form a preparation packages. Declarations the shared rules refuse are
+/// never written: the batch takes the neutral defaults instead, while the review
+/// keeps the user's own entries and blocks confirmation until they pass.
+pub(super) fn packaging_form(form: &panel::ExportForm) -> panel::ExportForm {
+    if check_declarations(form).is_ok() {
+        return form.clone();
+    }
+    panel::ExportForm {
+        destination: form.destination.clone(),
+        rights_source: manifest::Rights::default().source,
+        ..Default::default()
+    }
+}
+
+fn language(form: &panel::ExportForm) -> Option<String> {
+    (!form.language.trim().is_empty()).then(|| form.language.trim().to_owned())
+}
 fn rights(form: &panel::ExportForm) -> manifest::Rights {
     manifest::Rights {
         redistributable: form.redistributable,

@@ -2,6 +2,7 @@
 
 use super::widgets::accessible_name;
 use crate::app::EditorApp;
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 use ct_model::{ClipId, EditError, EditResult, Project, Track, TrackId};
 use egui::{Context, Id, Modal};
@@ -71,7 +72,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     }
     let mut apply = false;
     let mut cancel = false;
-    let modal = Modal::new(Id::new("track_settings")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("track_settings")).show_mirrored(ctx, |ui| {
         ui.set_width(360.0);
         ui.heading(tr("track-settings-title"));
         ui.label(tr("track-settings-hint"));

@@ -131,6 +131,8 @@ enum Draw {
         style_slot: usize,
         /// Key of the LUT texture.
         lut: Option<u64>,
+        /// Key of the alpha mask texture.
+        mask: Option<u64>,
         custom: Option<wgpu::RenderPipeline>,
         underlay: Option<Underlay>,
     },
@@ -1018,6 +1020,7 @@ impl Compositor {
                             slot,
                             style_slot,
                             lut,
+                            mask,
                             custom,
                             ..
                         } => {
@@ -1032,6 +1035,7 @@ impl Compositor {
                                     layer_offset,
                                     style_offset,
                                     *lut,
+                                    *mask,
                                     custom.as_ref(),
                                 );
                             }
@@ -1071,6 +1075,7 @@ impl Compositor {
                 Draw::Styled {
                     slot,
                     lut,
+                    mask,
                     custom,
                     underlay: Some(underlay),
                     ..
@@ -1087,6 +1092,7 @@ impl Compositor {
                                 layer_offset,
                                 style_offset,
                                 *lut,
+                                *mask,
                                 custom.as_ref(),
                             )
                         });
@@ -1230,6 +1236,7 @@ impl Compositor {
         });
         images
             + scratch
+            + self.style.retained_mask_bytes()
             + self
                 .prepared
                 .as_ref()
@@ -1239,6 +1246,11 @@ impl Compositor {
     /// Number of cached LUT textures (for diagnostics and tests).
     pub fn cached_luts(&self) -> usize {
         self.style.cached_luts()
+    }
+
+    /// Number of cached alpha mask textures (for diagnostics and tests).
+    pub fn cached_masks(&self) -> usize {
+        self.style.cached_masks()
     }
 
     /// The texture bind group of an image or solid layer (`None` while an image is not
@@ -1276,6 +1288,11 @@ impl Compositor {
                 .prepare_lut(&self.device, &self.queue, &l.lut, self.frame);
             l.lut.key
         });
+        let mask = style.alpha_mask.as_ref().and_then(|m| {
+            self.style
+                .prepare_mask(&self.device, &self.queue, &m.mask, self.frame)
+                .then_some(m.mask.key)
+        });
         let custom = style.custom_color.as_ref().and_then(|custom| {
             match self.style.prepare_custom(&self.device, custom) {
                 Ok(pipeline) => Some(pipeline),
@@ -1295,6 +1312,7 @@ impl Compositor {
             slot,
             style_slot,
             lut,
+            mask,
             custom,
             underlay,
         }

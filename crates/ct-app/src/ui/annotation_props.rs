@@ -1,5 +1,6 @@
 //! Properties of annotation clips: text, style, effect and box size.
 
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 mod audio_source;
 mod spectrum;
@@ -237,43 +238,49 @@ fn text_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, pa
     Grid::new("annotation_text_grid")
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            weak(ui, "prop-font", palette);
-            let current = if block.font == DEFAULT_FONT {
-                tr("font-default")
-            } else {
-                block.font.clone()
-            };
-            let mut picked = None;
-            ComboBox::from_id_salt(("annotation_font", id))
-                .width(170.0)
-                .selected_text(current)
-                .height(320.0)
-                .show_choices(ui, |ui| {
-                    if ui
-                        .selectable_label(block.font == DEFAULT_FONT, tr("font-default"))
-                        .clicked()
-                    {
-                        picked = Some(DEFAULT_FONT.to_owned());
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "prop-font", palette);
+                },
+                |ui| {
+                    let current = if block.font == DEFAULT_FONT {
+                        tr("font-default")
+                    } else {
+                        block.font.clone()
+                    };
+                    let mut picked = None;
+                    ComboBox::from_id_salt(("annotation_font", id))
+                        .width(170.0)
+                        .selected_text(current)
+                        .height(320.0)
+                        .show_choices(ui, |ui| {
+                            if ui
+                                .selectable_label(block.font == DEFAULT_FONT, tr("font-default"))
+                                .clicked()
+                            {
+                                picked = Some(DEFAULT_FONT.to_owned());
+                            }
+                            let families = app
+                                .state
+                                .font_families
+                                .get_or_insert_with(ct_draw::font_families);
+                            for family in families.iter() {
+                                if ui.selectable_label(*family == block.font, family).clicked() {
+                                    picked = Some(family.clone());
+                                }
+                            }
+                        });
+                    if let Some(font) = picked {
+                        change(app, id, false, |a| {
+                            if let Some(t) = &mut a.text {
+                                t.font = font;
+                            }
+                        });
                     }
-                    let families = app
-                        .state
-                        .font_families
-                        .get_or_insert_with(ct_draw::font_families);
-                    for family in families.iter() {
-                        if ui.selectable_label(*family == block.font, family).clicked() {
-                            picked = Some(family.clone());
-                        }
-                    }
-                });
-            if let Some(font) = picked {
-                change(app, id, false, |a| {
-                    if let Some(t) = &mut a.text {
-                        t.font = font;
-                    }
-                });
-            }
-            ui.end_row();
+                },
+            );
 
             weak(ui, "prop-font-size", palette);
             ui.horizontal(|ui| {
@@ -325,37 +332,43 @@ fn text_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, pa
             });
             ui.end_row();
 
-            weak(ui, "prop-align", palette);
-            ui.horizontal(|ui| {
-                for (glyph, align) in [
-                    (icon::TEXT_ALIGN_LEFT, HAlign::Left),
-                    (icon::TEXT_ALIGN_CENTER, HAlign::Center),
-                    (icon::TEXT_ALIGN_RIGHT, HAlign::Right),
-                ] {
-                    if ui.selectable_label(block.align == align, glyph).clicked() {
-                        change(app, id, false, |a| {
-                            if let Some(t) = &mut a.text {
-                                t.align = align;
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "prop-align", palette);
+                },
+                |ui| {
+                    ui.horizontal(|ui| {
+                        for (glyph, align) in [
+                            (icon::TEXT_ALIGN_LEFT, HAlign::Left),
+                            (icon::TEXT_ALIGN_CENTER, HAlign::Center),
+                            (icon::TEXT_ALIGN_RIGHT, HAlign::Right),
+                        ] {
+                            if ui.selectable_label(block.align == align, glyph).clicked() {
+                                change(app, id, false, |a| {
+                                    if let Some(t) = &mut a.text {
+                                        t.align = align;
+                                    }
+                                });
                             }
-                        });
-                    }
-                }
-                ui.separator();
-                for (glyph, valign) in [
-                    (icon::ALIGN_TOP, VAlign::Top),
-                    (icon::ALIGN_CENTER_VERTICAL, VAlign::Middle),
-                    (icon::ALIGN_BOTTOM, VAlign::Bottom),
-                ] {
-                    if ui.selectable_label(block.valign == valign, glyph).clicked() {
-                        change(app, id, false, |a| {
-                            if let Some(t) = &mut a.text {
-                                t.valign = valign;
+                        }
+                        ui.separator();
+                        for (glyph, valign) in [
+                            (icon::ALIGN_TOP, VAlign::Top),
+                            (icon::ALIGN_CENTER_VERTICAL, VAlign::Middle),
+                            (icon::ALIGN_BOTTOM, VAlign::Bottom),
+                        ] {
+                            if ui.selectable_label(block.valign == valign, glyph).clicked() {
+                                change(app, id, false, |a| {
+                                    if let Some(t) = &mut a.text {
+                                        t.valign = valign;
+                                    }
+                                });
                             }
-                        });
-                    }
-                }
-            });
-            ui.end_row();
+                        }
+                    });
+                },
+            );
 
             weak(ui, "prop-outline", palette);
             ui.horizontal(|ui| {
@@ -414,24 +427,32 @@ fn style_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, p
     Grid::new("annotation_style_grid")
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             if !is_line {
-                weak(ui, "prop-fill", palette);
-                ui.horizontal(|ui| {
-                    let mut on = a.style.fill.is_some();
-                    if crate::ui::widgets::row_checkbox(ui, &mut on, &tr("prop-fill")).changed() {
-                        change(app, id, false, |a| {
-                            a.style.fill = on.then_some([255, 255, 255, 255]);
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        weak(ui, "prop-fill", palette);
+                    },
+                    |ui| {
+                        ui.horizontal(|ui| {
+                            let mut on = a.style.fill.is_some();
+                            if crate::ui::widgets::row_checkbox(ui, &mut on, &tr("prop-fill"))
+                                .changed()
+                            {
+                                change(app, id, false, |a| {
+                                    a.style.fill = on.then_some([255, 255, 255, 255]);
+                                });
+                            }
+                            if let Some(mut fill) = a.style.fill
+                                && crate::ui::widgets::color_button(ui, &mut fill, &tr("prop-fill"))
+                                    .changed()
+                            {
+                                change(app, id, true, |a| a.style.fill = Some(fill));
+                            }
                         });
-                    }
-                    if let Some(mut fill) = a.style.fill
-                        && crate::ui::widgets::color_button(ui, &mut fill, &tr("prop-fill"))
-                            .changed()
-                    {
-                        change(app, id, true, |a| a.style.fill = Some(fill));
-                    }
-                });
-                ui.end_row();
+                    },
+                );
             }
 
             weak(
@@ -467,32 +488,41 @@ fn style_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, p
                     ("prop-line-start", start, true),
                     ("prop-line-end", end, false),
                 ] {
-                    weak(ui, label, palette);
-                    let mut picked = None;
-                    ComboBox::from_id_salt((label, id))
-                        .selected_text(tr(line_end_label(current)))
-                        .show_choices(ui, |ui| {
-                            for option in [LineEnd::None, LineEnd::Arrow, LineEnd::Dot] {
-                                if ui
-                                    .selectable_label(current == option, tr(line_end_label(option)))
-                                    .clicked()
-                                {
-                                    picked = Some(option);
-                                }
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            weak(ui, label, palette);
+                        },
+                        |ui| {
+                            let mut picked = None;
+                            ComboBox::from_id_salt((label, id))
+                                .selected_text(tr(line_end_label(current)))
+                                .show_choices(ui, |ui| {
+                                    for option in [LineEnd::None, LineEnd::Arrow, LineEnd::Dot] {
+                                        if ui
+                                            .selectable_label(
+                                                current == option,
+                                                tr(line_end_label(option)),
+                                            )
+                                            .clicked()
+                                        {
+                                            picked = Some(option);
+                                        }
+                                    }
+                                });
+                            if let Some(option) = picked {
+                                change(app, id, false, |a| {
+                                    if let AnnotationKind::Line { start, end } = &mut a.kind {
+                                        if is_start {
+                                            *start = option;
+                                        } else {
+                                            *end = option;
+                                        }
+                                    }
+                                });
                             }
-                        });
-                    if let Some(option) = picked {
-                        change(app, id, false, |a| {
-                            if let AnnotationKind::Line { start, end } = &mut a.kind {
-                                if is_start {
-                                    *start = option;
-                                } else {
-                                    *end = option;
-                                }
-                            }
-                        });
-                    }
-                    ui.end_row();
+                        },
+                    );
                 }
             }
 
@@ -500,20 +530,26 @@ fn style_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, p
                 a.kind,
                 AnnotationKind::Shape(ShapeKind::RoundedRectangle | ShapeKind::SpeechBubble)
             ) {
-                weak(ui, "prop-corner-radius", palette);
-                let mut radius = a.style.corner_radius;
-                if ui
-                    .add(
-                        DragValue::new(&mut radius)
-                            .range(0.0..=1000.0)
-                            .speed(0.5)
-                            .suffix(" px"),
-                    )
-                    .changed()
-                {
-                    change(app, id, true, |a| a.style.corner_radius = radius);
-                }
-                ui.end_row();
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        weak(ui, "prop-corner-radius", palette);
+                    },
+                    |ui| {
+                        let mut radius = a.style.corner_radius;
+                        if ui
+                            .add(
+                                DragValue::new(&mut radius)
+                                    .range(0.0..=1000.0)
+                                    .speed(0.5)
+                                    .suffix(" px"),
+                            )
+                            .changed()
+                        {
+                            change(app, id, true, |a| a.style.corner_radius = radius);
+                        }
+                    },
+                );
             }
 
             weak(ui, "prop-shadow", palette);
@@ -562,29 +598,35 @@ fn effect_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, 
     Grid::new("annotation_effect_grid")
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            weak(ui, "prop-effect-type", palette);
-            let mut picked = None;
-            ComboBox::from_id_salt(("effect_kind", id))
-                .selected_text(tr(effect_label(effect.kind)))
-                .show_choices(ui, |ui| {
-                    for kind in EffectKind::ALL {
-                        if ui
-                            .selectable_label(effect.kind == kind, tr(effect_label(kind)))
-                            .clicked()
-                        {
-                            picked = Some(kind);
-                        }
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "prop-effect-type", palette);
+                },
+                |ui| {
+                    let mut picked = None;
+                    ComboBox::from_id_salt(("effect_kind", id))
+                        .selected_text(tr(effect_label(effect.kind)))
+                        .show_choices(ui, |ui| {
+                            for kind in EffectKind::ALL {
+                                if ui
+                                    .selectable_label(effect.kind == kind, tr(effect_label(kind)))
+                                    .clicked()
+                                {
+                                    picked = Some(kind);
+                                }
+                            }
+                        });
+                    if let Some(kind) = picked.filter(|k| *k != effect.kind) {
+                        change(app, id, false, |a| {
+                            let fresh = Annotation::effect(kind);
+                            a.kind = fresh.kind;
+                            a.style.fill = fresh.style.fill;
+                        });
                     }
-                });
-            if let Some(kind) = picked.filter(|k| *k != effect.kind) {
-                change(app, id, false, |a| {
-                    let fresh = Annotation::effect(kind);
-                    a.kind = fresh.kind;
-                    a.style.fill = fresh.style.fill;
-                });
-            }
-            ui.end_row();
+                },
+            );
 
             let ratio = matches!(effect.kind, EffectKind::Highlight | EffectKind::Spotlight);
             let amount_label = match effect.kind {
@@ -617,19 +659,25 @@ fn effect_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, 
             }
             ui.end_row();
 
-            weak(ui, "prop-feather", palette);
-            let mut feather = effect.feather;
-            if ui
-                .add(egui::Slider::new(&mut feather, 0.0..=200.0).suffix(" px"))
-                .changed()
-            {
-                change(app, id, true, |a| {
-                    if let AnnotationKind::Effect(e) = &mut a.kind {
-                        e.feather = feather;
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "prop-feather", palette);
+                },
+                |ui| {
+                    let mut feather = effect.feather;
+                    if ui
+                        .add(egui::Slider::new(&mut feather, 0.0..=200.0).suffix(" px"))
+                        .changed()
+                    {
+                        change(app, id, true, |a| {
+                            if let AnnotationKind::Effect(e) = &mut a.kind {
+                                e.feather = feather;
+                            }
+                        });
                     }
-                });
-            }
-            ui.end_row();
+                },
+            );
 
             weak(ui, "prop-effect-shape", palette);
             ui.horizontal(|ui| {
@@ -653,12 +701,20 @@ fn effect_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, 
             ui.end_row();
 
             if effect.kind == EffectKind::Highlight {
-                weak(ui, "prop-color", palette);
-                let mut color = a.style.fill.unwrap_or([255, 236, 64, 255]);
-                if crate::ui::widgets::color_button(ui, &mut color, &tr("prop-color")).changed() {
-                    change(app, id, true, |a| a.style.fill = Some(color));
-                }
-                ui.end_row();
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        weak(ui, "prop-color", palette);
+                    },
+                    |ui| {
+                        let mut color = a.style.fill.unwrap_or([255, 236, 64, 255]);
+                        if crate::ui::widgets::color_button(ui, &mut color, &tr("prop-color"))
+                            .changed()
+                        {
+                            change(app, id, true, |a| a.style.fill = Some(color));
+                        }
+                    },
+                );
             }
         });
 }
@@ -668,21 +724,27 @@ fn size_section(ui: &mut Ui, app: &mut EditorApp, id: ClipId, a: &Annotation, pa
     Grid::new("annotation_size_grid")
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             for (i, label) in ["prop-width", "prop-height"].iter().enumerate() {
-                weak(ui, label, palette);
-                let mut v = a.size[i];
-                let response = ui.add(
-                    DragValue::new(&mut v)
-                        .range(4.0..=16384.0)
-                        .speed(1.0)
-                        .suffix(" px"),
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        weak(ui, label, palette);
+                    },
+                    |ui| {
+                        let mut v = a.size[i];
+                        let response = ui.add(
+                            DragValue::new(&mut v)
+                                .range(4.0..=16384.0)
+                                .speed(1.0)
+                                .suffix(" px"),
+                        );
+                        crate::ui::widgets::accessible_name(&response, &tr(label));
+                        if response.changed() {
+                            change(app, id, true, |a| a.size[i] = v);
+                        }
+                    },
                 );
-                crate::ui::widgets::accessible_name(&response, &tr(label));
-                if response.changed() {
-                    change(app, id, true, |a| a.size[i] = v);
-                }
-                ui.end_row();
             }
         });
 }

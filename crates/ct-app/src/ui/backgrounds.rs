@@ -2,6 +2,7 @@
 //! background behind everything at the playhead) and the properties of background
 //! clips.
 
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use std::collections::HashMap;
 
@@ -303,27 +304,33 @@ pub fn properties(
     Grid::new(("background_props", id))
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            weak(ui, "prop-pattern", palette);
-            let mut picked = None;
-            ComboBox::from_id_salt(("background_kind", id))
-                .selected_text(tr(kind_label(bg.kind)))
-                .show_choices(ui, |ui| {
-                    for kind in BackgroundKind::ALL {
-                        if ui
-                            .selectable_label(kind == bg.kind, tr(kind_label(kind)))
-                            .clicked()
-                        {
-                            picked = Some(kind);
-                        }
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "prop-pattern", palette);
+                },
+                |ui| {
+                    let mut picked = None;
+                    ComboBox::from_id_salt(("background_kind", id))
+                        .selected_text(tr(kind_label(bg.kind)))
+                        .show_choices(ui, |ui| {
+                            for kind in BackgroundKind::ALL {
+                                if ui
+                                    .selectable_label(kind == bg.kind, tr(kind_label(kind)))
+                                    .clicked()
+                                {
+                                    picked = Some(kind);
+                                }
+                            }
+                        });
+                    if let Some(kind) = picked
+                        && kind != bg.kind
+                    {
+                        change(app, id, false, |b| b.kind = kind);
                     }
-                });
-            if let Some(kind) = picked
-                && kind != bg.kind
-            {
-                change(app, id, false, |b| b.kind = kind);
-            }
-            ui.end_row();
+                },
+            );
 
             weak(ui, "prop-colors", palette);
             ui.horizontal(|ui| {
@@ -338,19 +345,25 @@ pub fn properties(
             });
             ui.end_row();
 
-            weak(ui, "prop-speed", palette);
-            let mut speed = bg.speed;
-            if ui
-                .add(
-                    Slider::new(&mut speed, 0.0..=3.0)
-                        .suffix("×")
-                        .max_decimals(2),
-                )
-                .changed()
-            {
-                change(app, id, true, |b| b.speed = speed);
-            }
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "prop-speed", palette);
+                },
+                |ui| {
+                    let mut speed = bg.speed;
+                    if ui
+                        .add(
+                            Slider::new(&mut speed, 0.0..=3.0)
+                                .suffix("×")
+                                .max_decimals(2),
+                        )
+                        .changed()
+                    {
+                        change(app, id, true, |b| b.speed = speed);
+                    }
+                },
+            );
 
             weak(ui, "prop-pattern-size", palette);
             let mut scale = bg.scale * 100.0;
@@ -372,19 +385,25 @@ pub fn properties(
                 bg.kind,
                 BackgroundKind::Gradient | BackgroundKind::Waves | BackgroundKind::Stripes
             ) {
-                weak(ui, "prop-angle", palette);
-                let mut angle = bg.angle.rem_euclid(360.0);
-                if ui
-                    .add(
-                        Slider::new(&mut angle, 0.0..=360.0)
-                            .suffix("°")
-                            .max_decimals(0),
-                    )
-                    .changed()
-                {
-                    change(app, id, true, |b| b.angle = angle);
-                }
-                ui.end_row();
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        weak(ui, "prop-angle", palette);
+                    },
+                    |ui| {
+                        let mut angle = bg.angle.rem_euclid(360.0);
+                        if ui
+                            .add(
+                                Slider::new(&mut angle, 0.0..=360.0)
+                                    .suffix("°")
+                                    .max_decimals(0),
+                            )
+                            .changed()
+                        {
+                            change(app, id, true, |b| b.angle = angle);
+                        }
+                    },
+                );
             }
         });
 }

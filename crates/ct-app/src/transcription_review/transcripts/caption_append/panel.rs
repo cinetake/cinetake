@@ -15,7 +15,9 @@ pub fn show_window(app: &mut EditorApp, ctx: &Context) {
         .min_width(280.0)
         .min_height(180.0)
         .collapsible(false)
-        .show(ctx, |ui| contents(ui, app, ctx));
+        .show(ctx, |ui| {
+            crate::ui::direction::content(ui, |ui| contents(ui, app, ctx))
+        });
     if !opened {
         super::close(app);
     }

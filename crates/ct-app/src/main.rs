@@ -28,14 +28,10 @@ fn main() -> eframe::Result {
         }
         _ => {}
     }
-    // A project opens at once, as before. Any other file (an associated
-    // `.scenepkg` opened from the shell) is taken like a drop on the window.
-    let launch_file = args.first().map(std::path::PathBuf::from);
-    let (open_project, launch_file) = match launch_file {
-        Some(path) if ct_app::document::is_project_file(&path) => (Some(path), None),
-        // Only an existing file; an unknown switch is still ignored.
-        other => (None, other.filter(|path| path.is_file())),
-    };
+    let open_project = args
+        .first()
+        .map(std::path::PathBuf::from)
+        .filter(|p| ct_app::document::is_project_file(p));
 
     let diagnostic_path = std::env::var_os("CT_DIAGNOSTIC_LOG").map(std::path::PathBuf::from);
     let ordinary =
@@ -51,21 +47,19 @@ fn main() -> eframe::Result {
     let settings = settings.unwrap_or_default();
     // Text annotations need the system fonts; load them while the window opens.
     ct_draw::preload_fonts();
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title(ct_brand::APP_NAME)
+        .with_app_id(ct_brand::APP_ID)
+        // Reserve an alpha-capable surface for the root region selector. The
+        // ordinary editor still clears opaquely and never reads desktop pixels.
+        .with_transparent(true)
+        .with_inner_size([1440.0, 900.0])
+        .with_min_inner_size([960.0, 600.0]);
+    if let Some(icon) = ct_app::app_icon::window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title(ct_brand::APP_NAME)
-            .with_app_id(ct_brand::APP_ID)
-            .with_icon(
-                eframe::icon_data::from_png_bytes(include_bytes!(
-                    "../assets/icon/cinetake-256.png"
-                ))
-                .unwrap_or_default(),
-            )
-            // Reserve an alpha-capable surface for the root region selector. The
-            // ordinary editor still clears opaquely and never reads desktop pixels.
-            .with_transparent(true)
-            .with_inner_size([1440.0, 900.0])
-            .with_min_inner_size([960.0, 600.0]),
+        viewport,
         renderer: eframe::Renderer::Wgpu,
         wgpu_options: wgpu_options(),
         ..Default::default()
@@ -89,9 +83,6 @@ fn main() -> eframe::Result {
             }
             if let Some(path) = open_project {
                 app.perform(ct_app::app::Pending::Open(Some(path)));
-            }
-            if let Some(path) = launch_file {
-                app.open_launch_files(vec![path]);
             }
             Ok(Box::new(app))
         }),

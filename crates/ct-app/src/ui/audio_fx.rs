@@ -1,6 +1,7 @@
 //! Audio effects drawer and the audio rows of the clip properties: fades, pitch,
 //! channel mapping and the clip's effects with their settings.
 
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use std::time::Duration;
 
@@ -250,23 +251,29 @@ fn fade_row(
     set: fn(&mut Clip, Time),
     palette: &Palette,
 ) {
-    weak(ui, label, palette);
-    let mut seconds = length.as_seconds() as f32;
-    let max = clip.duration.as_seconds() as f32;
-    if ui
-        .add(
-            DragValue::new(&mut seconds)
-                .range(0.0..=max)
-                .speed(0.02)
-                .suffix(" s")
-                .max_decimals(2),
-        )
-        .changed()
-    {
-        let length = Time::from_seconds(seconds as f64).min(clip.duration);
-        change(app, clip.id, true, |c| set(c, length));
-    }
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            weak(ui, label, palette);
+        },
+        |ui| {
+            let mut seconds = length.as_seconds() as f32;
+            let max = clip.duration.as_seconds() as f32;
+            if ui
+                .add(
+                    DragValue::new(&mut seconds)
+                        .range(0.0..=max)
+                        .speed(0.02)
+                        .suffix(" s")
+                        .max_decimals(2),
+                )
+                .changed()
+            {
+                let length = Time::from_seconds(seconds as f64).min(clip.duration);
+                change(app, clip.id, true, |c| set(c, length));
+            }
+        },
+    );
 }
 
 /// Pitch rows: the shift in semitones (a double-click resets it) and whether voices
@@ -329,24 +336,30 @@ fn pitch_rows(ui: &mut Ui, app: &mut EditorApp, clip: &Clip, palette: &Palette) 
     }
     ui.end_row();
 
-    ui.label("");
-    let mut keep = clip.audio.keep_pitch;
-    let response = ui
-        .add_enabled(
-            !clip.speed.is_normal(),
-            egui::Checkbox::new(&mut keep, tr("audio-keep-pitch")),
-        )
-        .on_hover_text(tr("audio-keep-pitch-hint"))
-        .on_disabled_hover_text(tr("audio-keep-pitch-hint"));
-    if response.changed() {
-        (if keep {
-            commands::Command::KeepPitch
-        } else {
-            commands::Command::AllowPitch
-        })
-        .execute(app);
-    }
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label("");
+        },
+        |ui| {
+            let mut keep = clip.audio.keep_pitch;
+            let response = ui
+                .add_enabled(
+                    !clip.speed.is_normal(),
+                    egui::Checkbox::new(&mut keep, tr("audio-keep-pitch")),
+                )
+                .on_hover_text(tr("audio-keep-pitch-hint"))
+                .on_disabled_hover_text(tr("audio-keep-pitch-hint"));
+            if response.changed() {
+                (if keep {
+                    commands::Command::KeepPitch
+                } else {
+                    commands::Command::AllowPitch
+                })
+                .execute(app);
+            }
+        },
+    );
 }
 
 /// Heading row of an effect with its remove button.
@@ -354,7 +367,7 @@ fn effect_heading(ui: &mut Ui, app: &mut EditorApp, effect: commands::Effect) {
     let label = effect.label();
     let command = commands::Command::Remove(effect);
     ui.label(RichText::new(tr(label)).strong());
-    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
         let button = egui::Button::new(RichText::new(icon::TRASH)).frame(false);
         let response = ui.add_enabled(command.enabled(app), button);
         crate::ui::widgets::accessible_name(&response, &command.label());
@@ -374,15 +387,20 @@ fn slider(
     suffix: &str,
     palette: &Palette,
 ) -> bool {
-    weak(ui, label, palette);
-    // Times span several decades.
-    let slider = Slider::new(value, range)
-        .suffix(suffix)
-        .max_decimals(1)
-        .logarithmic(suffix == " ms");
-    let changed = ui.add(slider).changed();
-    ui.end_row();
-    changed
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            weak(ui, label, palette);
+        },
+        |ui| {
+            // Times span several decades.
+            let slider = Slider::new(value, range)
+                .suffix(suffix)
+                .max_decimals(1)
+                .logarithmic(suffix == " ms");
+            ui.add(slider).changed()
+        },
+    )
 }
 
 /// A slider row of an equalizer setting, named for assistive technology; `true` when
@@ -396,17 +414,22 @@ fn eq_slider(
     enabled: bool,
     palette: &Palette,
 ) -> bool {
-    weak(ui, label, palette);
-    let hertz = suffix == " Hz";
-    let slider = Slider::new(value, range)
-        .suffix(suffix)
-        .max_decimals(if hertz { 0 } else { 1 })
-        .logarithmic(hertz);
-    let response = ui.add_enabled(enabled, slider);
-    crate::ui::widgets::accessible_name(&response, &tr(label));
-    let changed = response.changed();
-    ui.end_row();
-    changed
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            weak(ui, label, palette);
+        },
+        |ui| {
+            let hertz = suffix == " Hz";
+            let slider = Slider::new(value, range)
+                .suffix(suffix)
+                .max_decimals(if hertz { 0 } else { 1 })
+                .logarithmic(hertz);
+            let response = ui.add_enabled(enabled, slider);
+            crate::ui::widgets::accessible_name(&response, &tr(label));
+            response.changed()
+        },
+    )
 }
 
 /// Rows of the voice equalizer: the rumble filter's switch and cutoff, then the gains
@@ -482,29 +505,35 @@ fn equalizer_rows(
 /// Channel mapping row: which source channels play on the left and right. A choice is
 /// one undo step ([`commands::Command::Channels`]).
 fn channel_row(ui: &mut Ui, app: &mut EditorApp, clip: &Clip, palette: &Palette) {
-    weak(ui, "audio-channels", palette);
-    let current = clip.audio.channels;
-    let mut picked = None;
-    let combo = egui::ComboBox::from_id_salt(("audio_channels", clip.id))
-        .selected_text(tr(commands::channel_label(current)))
-        .show_choices(ui, |ui| {
-            for mode in ChannelMode::ALL {
-                if ui
-                    .selectable_label(mode == current, tr(commands::channel_label(mode)))
-                    .clicked()
-                {
-                    picked = Some(mode);
-                }
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            weak(ui, "audio-channels", palette);
+        },
+        |ui| {
+            let current = clip.audio.channels;
+            let mut picked = None;
+            let combo = egui::ComboBox::from_id_salt(("audio_channels", clip.id))
+                .selected_text(tr(commands::channel_label(current)))
+                .show_choices(ui, |ui| {
+                    for mode in ChannelMode::ALL {
+                        if ui
+                            .selectable_label(mode == current, tr(commands::channel_label(mode)))
+                            .clicked()
+                        {
+                            picked = Some(mode);
+                        }
+                    }
+                });
+            crate::ui::widgets::accessible_name(&combo.response, &tr("audio-channels"));
+            combo.response.on_hover_text(tr("audio-channels-hint"));
+            if let Some(mode) = picked
+                && mode != current
+            {
+                commands::Command::Channels(mode).execute(app);
             }
-        });
-    crate::ui::widgets::accessible_name(&combo.response, &tr("audio-channels"));
-    combo.response.on_hover_text(tr("audio-channels-hint"));
-    if let Some(mode) = picked
-        && mode != current
-    {
-        commands::Command::Channels(mode).execute(app);
-    }
-    ui.end_row();
+        },
+    );
 }
 
 /// What leveling or normalization measured, and the gain it applies.
@@ -548,7 +577,7 @@ pub fn properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pal
     Grid::new(("clip_audio_fx", id))
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             fade_row(
                 ui,
                 app,

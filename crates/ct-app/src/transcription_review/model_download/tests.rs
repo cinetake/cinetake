@@ -161,7 +161,7 @@ fn production_policy_refuses_http_credentials_and_foreign_redirect_hosts() {
         "https://127.0.0.1/a",
         "https://huggingface.co:444/a",
     ] {
-        assert!(http::Url::parse(url, &Plan::default()).is_err());
+        assert!(http::parse_url(url, &Plan::default()).is_err());
     }
 }
 

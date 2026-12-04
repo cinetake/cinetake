@@ -1,5 +1,7 @@
 //! The same portable bindings drive this editor, menus and dispatch.
 
+use crate::ui::direction::GridExt as _;
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 use egui::{Context, Event, Id, Key, Modal};
 
@@ -9,7 +11,7 @@ use crate::ui::widgets::accessible_name;
 
 pub fn show(ctx: &Context, app: &mut EditorApp) {
     capture(ctx, app);
-    let modal = Modal::new(Id::new("shortcut_editor")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("shortcut_editor")).show_mirrored(ctx, |ui| {
         ui.set_width(780.0);
         ui.heading(tr("shortcut-title"));
         ui.label(tr("shortcut-help"));
@@ -35,7 +37,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
                     .num_columns(5)
                     .max_col_width(240.0)
                     .spacing([12.0, 7.0])
-                    .show(ui, |ui| {
+                    .show_in_direction(ui, |ui| {
                         for target in Target::all()
                             .into_iter()
                             .filter(|target| target.label().to_lowercase().contains(&search))

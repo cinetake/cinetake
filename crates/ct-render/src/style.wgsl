@@ -1,6 +1,7 @@
 
 // Styled layers, appended to shader.wgsl (whose layer uniforms, texture and sampler
-// they use): chroma key, color adjustment and LUT change the colors; mask and rounded
+// they use): chroma key and alpha mask change the coverage; color adjustment and LUT
+// change the colors; mask and rounded
 // corners cut the shape; the border is drawn along the inside of what remains; a
 // spotlight darkens the picture outside an ellipse. Shapes are signed distances in the
 // layer's own pixels (negative inside).
@@ -23,13 +24,14 @@ struct StyleUniforms {
     soft_edges: vec4<f32>,
     // key color (rgb), w: chroma key on
     key_color: vec4<f32>,
-    // tolerance, softness, despill
+    // tolerance, softness, despill; w: alpha mask on
     key: vec4<f32>,
     // brightness, contrast, saturation, temperature
     color: vec4<f32>,
     // x: gamma, y: color adjustment on, z: custom progress, w: custom cursor availability
     color2: vec4<f32>,
-    // LUT input domain: minimum and 1 / (maximum - minimum)
+    // LUT input domain: minimum and 1 / (maximum - minimum); w: the alpha mask's low
+    // value and 1 / (high - low)
     lut_min: vec4<f32>,
     lut_scale: vec4<f32>,
     // rectangle (unit square) of the spotlight's lit ellipse
@@ -41,6 +43,9 @@ struct StyleUniforms {
 @group(1) @binding(0) var<uniform> style: StyleUniforms;
 @group(2) @binding(0) var lut_texture: texture_3d<f32>;
 @group(2) @binding(1) var lut_sampler: sampler;
+// One coverage value per pixel of the layer's picture (white when there is no mask).
+@group(3) @binding(0) var alpha_mask_texture: texture_2d<f32>;
+@group(3) @binding(1) var alpha_mask_sampler: sampler;
 
 struct StyledOut {
     @builtin(position) position: vec4<f32>,
@@ -157,6 +162,11 @@ fn fs_styled(in: StyledOut) -> @location(0) vec4<f32> {
         let keyed = chroma_key(rgb);
         rgb = keyed.rgb;
         alpha = alpha * keyed.a;
+    }
+    if (style.key.w > 0.5) {
+        // The mask spans the same picture as the layer's texture.
+        let m = textureSampleLevel(alpha_mask_texture, alpha_mask_sampler, in.uv, 0.0).r;
+        alpha = alpha * clamp((m - style.lut_min.w) * style.lut_scale.w, 0.0, 1.0);
     }
     if (style.color2.y > 0.5) {
         rgb = adjust_color(rgb);

@@ -249,6 +249,18 @@ fn transform_motion_blur_held_focused_reused_id_owner_scenario() {
 #[path = "scenarios/workspace_shell.rs"]
 mod workspace_shell;
 
+#[path = "scenarios/right_to_left.rs"]
+mod right_to_left;
+
+#[test]
+fn right_to_left_arabic_shell_scenario() {
+    let _guard = UI_SCENARIOS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    right_to_left::flow();
+    ct_i18n::set_language(Language::English);
+}
+
 #[test]
 fn workspace_shell_responsive_scenario() {
     let _guard = UI_SCENARIOS
@@ -264,6 +276,15 @@ fn composition_camera_motion_blur_option_history_owner_lock_and_refusal_scenario
         .lock()
         .unwrap_or_else(|error| error.into_inner());
     motion_blur::camera::flow();
+    ct_i18n::set_language(Language::English);
+}
+
+#[test]
+fn content_motion_blur_option_history_lock_and_save_scenario() {
+    let _guard = UI_SCENARIOS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    motion_blur::content::flow();
     ct_i18n::set_language(Language::English);
 }
 

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "p4-e22-u8-proposed-pilot-2026-12-04",
+  "corpus": {
+    "evaluation_split": "held_out",
+    "min_speakers_per_language": 12,
+    "min_positive_per_language_and_kind": 120,
+    "min_difficult_negatives_per_language": 120,
+    "required_independent_annotators": 2,
+    "require_disjoint_splits": true
+  },
+  "kinds": {
+    "word": {
+      "min_precision_percent": 95,
+      "min_recall_percent": 90,
+      "max_p95_onset_error_ms": 75,
+      "max_p95_end_error_ms": 75
+    },
+    "filler": {
+      "min_precision_percent": 95,
+      "min_recall_percent": 90,
+      "max_p95_onset_error_ms": 75,
+      "max_p95_end_error_ms": 75,
+      "max_offers_overlapping_adjacent_speech": 0
+    }
+  }
+}

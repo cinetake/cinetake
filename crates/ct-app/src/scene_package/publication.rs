@@ -6,7 +6,8 @@ use std::{
 };
 
 /// The encoded artifact is authoritative for a generator disclosure, including
-/// when the render store supplies a previously audited version.
+/// when the render store supplies a previously audited version. Used by the take
+/// writer (B4); the recording writer uses [`recording_provenance`] (B1).
 pub(super) fn render_provenance(declaration: Provenance, reasons: &[String]) -> Provenance {
     if reasons.is_empty() {
         return declaration;
@@ -20,6 +21,87 @@ pub(super) fn render_provenance(declaration: Provenance, reasons: &[String]) -> 
         reasons: reasons.to_vec(),
         ..Default::default()
     }
+}
+
+/// Whether the recording evaluates imported synthetic media. Its provenance then
+/// names the person who confirms the outgoing review, so the review asks for them.
+pub(super) fn needs_confirmer(ready: &Prepared) -> bool {
+    !ready.imported.is_empty() || !ready.presentation.synthetic_reasons.is_empty()
+}
+
+/// The provenance of the recording medium (acceptance data B1).
+///
+/// Without imported synthetic media it is the user's own declaration. With them
+/// the recording is synthetic: its reasons are those the encoded file is marked
+/// for together with those of the segments, its segments say where in the file
+/// the imported media lie, and `assertedBy` is the person who confirms the
+/// outgoing review. The writer never asserts as a generator: it did not generate
+/// the media. The review shows no declaration of its own in this case, so an
+/// earlier one in the form does not count. The segments are left out, and the
+/// statement covers the whole recording, whenever they do not account for every
+/// reason the file is marked for or do not fit the file: a statement is only ever
+/// widened, never narrowed.
+pub(super) fn recording_provenance(
+    declaration: Provenance,
+    confirmer: &str,
+    imported: &[ct_model::provenance::Segment],
+    encoded: &[String],
+    duration: u64,
+) -> io::Result<Provenance> {
+    if imported.is_empty() && encoded.is_empty() {
+        return Ok(declaration);
+    }
+    let name = confirmer.trim();
+    if name.is_empty() {
+        return Err(invalid(
+            "imported synthetic media need the name of the person who confirms the review",
+        ));
+    }
+    let mut reasons: Vec<String> = encoded.to_vec();
+    for segment in imported {
+        for reason in &segment.reasons {
+            if !reasons.contains(reason) {
+                reasons.push(reason.clone());
+            }
+        }
+    }
+    reasons.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+    reasons.dedup();
+    let covered = encoded
+        .iter()
+        .all(|reason| imported.iter().any(|s| s.reasons.contains(reason)));
+    let segments = (covered && !imported.is_empty() && imported.len() <= 100_000)
+        .then(|| {
+            imported
+                .iter()
+                .map(|segment| {
+                    let start = u64::try_from(segment.start.ticks()).ok()?;
+                    let length = u64::try_from(segment.duration.ticks()).ok()?;
+                    (length > 0 && start.checked_add(length)? <= duration).then(|| Segment {
+                        stream: match segment.stream {
+                            ct_model::provenance::Stream::Video => {
+                                SegmentStream::Video(VideoStream::Video)
+                            }
+                            ct_model::provenance::Stream::Audio(n) => SegmentStream::Audio(n),
+                        },
+                        start,
+                        duration: length,
+                        reasons: segment.reasons.clone(),
+                    })
+                })
+                .collect::<Option<Vec<_>>>()
+        })
+        .flatten();
+    Ok(Provenance {
+        status: ProvenanceStatus::Synthetic,
+        reasons,
+        asserted_by: Some(Assertion {
+            kind: AssertionKind::User,
+            name: name.to_owned(),
+        }),
+        segments,
+        segments_complete: None,
+    })
 }
 
 pub(super) fn spec(
@@ -41,7 +123,14 @@ pub(super) fn spec(
     } else {
         vec![]
     };
-    let provenance = render_provenance(provenance, &ready.presentation.synthetic_reasons);
+    let media = ready.artifact.metadata().clone();
+    let provenance = recording_provenance(
+        provenance,
+        &form.assertion_name,
+        &ready.imported,
+        &ready.presentation.synthetic_reasons,
+        media.duration,
+    )?;
     let mut disclosure = form.disclosure.clone();
     disclosure.reviewed_by = if disclosure.deepfake == ReviewState::Unreviewed
         && disclosure.youtube_gen_ai == ReviewState::Unreviewed
@@ -53,7 +142,7 @@ pub(super) fn spec(
             reviewed_at: identity()?.1,
         })
     };
-    let mut media = ready.artifact.metadata().clone();
+    let mut media = media;
     for audio in &mut media.audio_streams {
         audio.language =
             (!form.language.trim().is_empty()).then(|| form.language.trim().to_owned());
@@ -198,6 +287,28 @@ fn invalid(message: &'static str) -> io::Error {
 #[cfg(test)]
 mod marking_tests {
     use super::*;
+    use ct_model::{
+        Time,
+        provenance::{Segment as Found, Stream},
+    };
+
+    fn found(stream: Stream, start: i64, duration: i64, reason: &str) -> Found {
+        Found {
+            stream,
+            start: Time(start),
+            duration: Time(duration),
+            reasons: vec![reason.into()],
+        }
+    }
+
+    fn b1() -> Vec<Found> {
+        vec![
+            found(Stream::Video, 2_399_040_000, 423_360_000, "ai-image"),
+            found(Stream::Audio(0), 987_840_000, 1_411_200_000, "ai-voice"),
+        ]
+    }
+
+    const B1_DURATION: u64 = 2_822_400_000;
 
     #[test]
     fn an_audited_marking_takes_precedence_over_a_form_declaration() {
@@ -211,5 +322,84 @@ mod marking_tests {
         assert_eq!(result.status, ProvenanceStatus::Synthetic);
         assert_eq!(result.asserted_by.unwrap().kind, AssertionKind::Generator);
         assert_eq!(result.reasons, reasons);
+    }
+
+    #[test]
+    fn without_imported_synthetic_media_the_declaration_stands() {
+        let form = Provenance {
+            status: ProvenanceStatus::DeclaredNonSynthetic,
+            ..Default::default()
+        };
+        assert_eq!(
+            recording_provenance(form.clone(), "", &[], &[], B1_DURATION).unwrap(),
+            form
+        );
+    }
+
+    /// `imported-synthetic-on-4s-medium`: segments per stream, no
+    /// `segmentsComplete`, and the confirming author as a user, never the writer
+    /// as a generator. A declaration left in the form does not count.
+    #[test]
+    fn imported_synthetic_media_give_segments_asserted_by_the_confirming_user() {
+        let form = Provenance {
+            status: ProvenanceStatus::DeclaredNonSynthetic,
+            ..Default::default()
+        };
+        let encoded = vec!["ai-image".to_owned(), "ai-voice".to_owned()];
+        let result =
+            recording_provenance(form, " Recording author ", &b1(), &encoded, B1_DURATION).unwrap();
+        assert_eq!(result.status, ProvenanceStatus::Synthetic);
+        assert_eq!(result.reasons, encoded);
+        assert_eq!(
+            result.asserted_by,
+            Some(Assertion {
+                kind: AssertionKind::User,
+                name: "Recording author".into(),
+            })
+        );
+        assert_eq!(result.segments_complete, None);
+        assert_eq!(
+            result.segments.unwrap(),
+            [
+                Segment {
+                    stream: SegmentStream::Video(VideoStream::Video),
+                    start: 2_399_040_000,
+                    duration: 423_360_000,
+                    reasons: vec!["ai-image".into()],
+                },
+                Segment {
+                    stream: SegmentStream::Audio(0),
+                    start: 987_840_000,
+                    duration: 1_411_200_000,
+                    reasons: vec!["ai-voice".into()],
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn imported_synthetic_media_require_the_confirming_name() {
+        let encoded = vec!["ai-image".to_owned()];
+        for name in ["", "   "] {
+            assert!(
+                recording_provenance(Provenance::default(), name, &b1(), &encoded, B1_DURATION)
+                    .is_err()
+            );
+        }
+    }
+
+    /// A file marked for a reason no segment accounts for, or segments that do
+    /// not fit the file, leave a statement about the whole recording.
+    #[test]
+    fn unaccounted_marking_widens_the_statement_to_the_whole_recording() {
+        let encoded = vec!["ai-image".to_owned(), "ai-music".to_owned()];
+        let result =
+            recording_provenance(Provenance::default(), "A", &b1(), &encoded, B1_DURATION).unwrap();
+        assert_eq!(result.segments, None);
+        assert_eq!(result.reasons, ["ai-image", "ai-music", "ai-voice"]);
+        let result =
+            recording_provenance(Provenance::default(), "A", &b1(), &[], 2_000_000_000).unwrap();
+        assert_eq!(result.segments, None);
+        assert_eq!(result.reasons, ["ai-image", "ai-voice"]);
     }
 }

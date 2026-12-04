@@ -95,6 +95,7 @@ fn each_visual_effect_reset_and_remove_matches_its_visible_button_and_one_undo()
     // This list intentionally does not come from the registry under test.
     for kind in [
         FxKind::ChromaKey,
+        FxKind::BackgroundRemoval,
         FxKind::Color,
         FxKind::Lut,
         FxKind::Mask,
@@ -112,6 +113,9 @@ fn each_visual_effect_reset_and_remove_matches_its_visible_button_and_one_undo()
             match kind {
                 FxKind::ChromaKey => {
                     source.effects.chroma_key.as_mut().unwrap().color = [30, 40, 90]
+                }
+                FxKind::BackgroundRemoval => {
+                    source.effects.background_removal.as_mut().unwrap().edge = 0.3
                 }
                 FxKind::Color => source.effects.color.as_mut().unwrap().brightness = 0.3,
                 FxKind::Lut => {

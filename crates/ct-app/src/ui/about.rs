@@ -1,7 +1,8 @@
 //! About dialog.
 
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
-use egui::{Context, Id, Layout, Modal, RichText};
+use egui::{Context, Id, Modal, RichText};
 
 use crate::app::EditorApp;
 use crate::theme::{Palette, brand};
@@ -10,25 +11,30 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     if !app.state.show_about {
         return;
     }
-    let modal = Modal::new(Id::new("about")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("about")).show_mirrored(ctx, |ui| {
         ui.set_width(460.0);
         let palette = Palette::of(ui);
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(egui_phosphor::regular::FILM_SLATE)
-                    .size(34.0)
-                    .color(brand::ACCENT),
-            );
-            ui.vertical(|ui| {
+            match crate::app_icon::texture(ctx) {
+                Some(icon) => {
+                    ui.add(egui::Image::new(&icon).fit_to_exact_size(egui::vec2(48.0, 48.0)));
+                }
+                None => {
+                    ui.label(
+                        RichText::new(egui_phosphor::regular::FILM_SLATE)
+                            .size(34.0)
+                            .color(brand::ACCENT),
+                    );
+                }
+            }
+            crate::ui::direction::vertical(ui, |ui| {
                 ui.label(RichText::new(ct_brand::APP_NAME).size(24.0).strong());
-                ui.label(
-                    RichText::new(format!(
-                        "{} ({})",
-                        ct_i18n::tr!("about-version", version = ct_brand::APP_VERSION),
-                        ct_brand::APP_CHANNEL
-                    ))
-                    .color(palette.text_weak),
-                );
+                let version = ct_i18n::tr!("about-version", version = ct_brand::APP_VERSION);
+                let version = match ct_brand::APP_CHANNEL {
+                    Some(channel) => format!("{version} ({channel})"),
+                    None => version,
+                };
+                ui.label(RichText::new(version).color(palette.text_weak));
             });
         });
         ui.add_space(10.0);
@@ -44,7 +50,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
                 .color(palette.text_weak),
         );
         ui.add_space(10.0);
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
             if ui.button(tr("dialog-ok")).clicked() {
                 app.state.show_about = false;
             }

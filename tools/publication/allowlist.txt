@@ -21,6 +21,7 @@ tools
 docs/code-signing-policy.md
 docs/composition-quiet-review.md
 docs/quick-start.md
+docs/background-removal.md
 docs/caption-generation-setup.md
 docs/caption-typewriter.md
 docs/cli-export-ranges.md

@@ -2130,6 +2130,8 @@ scene-package-unknown = Pochodzenie nieznane
 scene-package-nonsynthetic = Oświadczam, że to nagranie nie jest syntetyczne
 scene-package-synthetic = Oświadczam, że to nagranie zawiera treści syntetyczne
 scene-package-declarer = Imię i nazwisko osoby składającej deklarację
+scene-package-confirmer = Imię i nazwisko osoby potwierdzającej informacje o AI
+scene-package-confirmer-required = Pakiet wskazuje części nagrania wygenerowane przez AI oraz osobę, która to potwierdza. Wpisz swoje imię i nazwisko, aby utworzyć pakiet.
 scene-package-reason = Kod przyczyny treści syntetycznych (małe litery i łączniki)
 scene-package-deepfake = Decyzja o ujawnieniu użycia deepfake
 scene-package-genai = Decyzja o ujawnieniu użycia generatywnej AI w YouTube
@@ -2245,6 +2247,8 @@ take-session-reviewed = Potwierdzam sprawdzenie wszystkich wysyłanych dubli, pr
 take-session-rights-note = Te deklaracje dotyczą wszystkich dołączonych, wyrenderowanych dubli. Zgoda na rozpowszechnianie osobnego pliku jest odrębna od zgody na edycję, renderowanie lub publikowanie jego źródeł.
 take-session-redistributable = Zezwalam na rozpowszechnianie dołączonych, wyrenderowanych dubli jako osobnych plików
 take-session-license-limit = Dołączona licencja UTF8 nie może przekraczać 1 MiB.
+take-session-declarer-required = Deklaracja pochodzenia wymaga imienia i nazwiska osoby składającej deklarację.
+take-session-declarations-invalid = Sprawdź prawa i pochodzenie: licencja i źródło informacji o prawach nie mogą być puste, kod przyczyny zawiera tylko małe litery, cyfry i łączniki, a dołączona licencja nie może być pusta.
 take-session-provenance = Deklaracje pochodzenia wysyłanej zawartości
 take-session-unmarked-only = Poniższa deklaracja dotyczy tylko dubli bez oznaczenia w wyrenderowanym pliku.
 take-session-provenance-note = Domyślnie pochodzenie jest nieznane. Nazwy, metody rejestrowania i skróty plików nie dowodzą pochodzenia. Aplikacja nie uwierzytelnia Twoich jawnych deklaracji.
@@ -2509,6 +2513,9 @@ fx-motion-camera-transition-unavailable = Tego przejścia obrazu/3D z ruchomą k
 fx-motion-exclude-camera = Pomiń kamerę kompozycji
 
 fx-motion-camera-blur-note = Przejścia z rozmyciem obsługują rozmycie kamery tylko wtedy, gdy próbkowane położenie, skala i obrót klipu pozostają stałe.
+fx-motion-include-content = Uwzględnij animowaną zawartość
+fx-motion-exclude-content = Wyklucz animowaną zawartość
+fx-motion-content-scope = Ponownie renderuje cały klip w każdej próbce ekspozycji: krycie, kadrowanie, narożniki, proste przejścia, kursor, animację tekstu i Lottie oraz ruch wewnątrz grup. Klatki wideo pozostają obrazem przy głowicy odtwarzania, więc ruch wewnątrz wideo się nie zmienia. Renderowanie może trwać nawet dziewięć razy dłużej.
 
 # Explicit offline HTML automation grant.
 automation-grant-html = Wybierz miejsce docelowe HTML…
@@ -2659,3 +2666,14 @@ project-import-issue-io-011 = Nie można użyć miejsca docelowego: już istniej
 project-import-issue-io-012 = Nie udało się utworzyć folderu projektu.
 project-import-issue-limit = Pakiet przekracza limit tego importu.
 project-import-issue-cancelled = Anulowano.
+
+# Windows application updates
+action-check-for-updates = Sprawdź aktualizacje
+prefs-auto-check-updates = Sprawdzaj aktualizacje automatycznie przy uruchamianiu
+updates-checking = Sprawdzanie aktualizacji…
+updates-available = Dostępna jest wersja { $version }.
+updates-open-release = Otwórz stronę pobierania
+updates-current = Masz najnowszą wersję.
+updates-unconfigured = W tej kompilacji nie skonfigurowano źródła aktualizacji.
+updates-failed = Nie udało się sprawdzić aktualizacji. Spróbuj ponownie później.
+updates-available-notice = Dostępna jest wersja { $version }. Otwórz Pomoc → Sprawdź aktualizacje.

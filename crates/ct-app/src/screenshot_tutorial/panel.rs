@@ -1,4 +1,5 @@
 use super::{Click, Review, Step};
+use crate::ui::direction::ShowMirrored as _;
 use crate::{EditorApp, ui::widgets::accessible_name};
 use ct_i18n::tr;
 use ct_model::Time;
@@ -131,7 +132,7 @@ pub(super) fn show(ctx: &egui::Context, app: &mut EditorApp, review: &mut Review
         .open(&mut open)
         .collapsible(false)
         .default_width(610.0)
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             // The preview can grow after image analysis. Put the actions before
             // the scroll area so that growth cannot clip them out of the window.
             ui.horizontal_wrapped(|ui| {

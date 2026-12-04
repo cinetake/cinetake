@@ -2701,12 +2701,14 @@ pub fn apply(app: &mut EditorApp, edits: &[Edit], label: &str) -> Result<Applied
                     clip,
                     exposure,
                     include_camera,
+                    include_content,
                 } => {
                     clip_motion_blur::set(
                         &mut project.timeline,
                         ClipId(clip.0),
                         exposure.0,
                         *include_camera,
+                        *include_content,
                     )?;
                     EditResult::SetClipMotionBlur { clip: *clip }
                 }

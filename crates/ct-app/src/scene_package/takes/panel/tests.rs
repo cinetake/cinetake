@@ -203,6 +203,7 @@ fn actual_take_session_controls_return_explicit_noop_aware_actions_and_review() 
         }],
         can_confirm: true,
         warning: None,
+        declaration_error: None,
     });
     h.state_mut().form.destination = Some("owned-output.scenepkg".into());
     h.run_steps(3);
@@ -226,6 +227,34 @@ fn actual_take_session_controls_return_explicit_noop_aware_actions_and_review() 
         0,
         "review acknowledgement alone does not invalidate its candidate"
     );
+    let missing = ct_i18n::tr("take-session-declarer-required");
+    if let ModalView::Review(review) = &mut h.state_mut().view.modal {
+        review.declaration_error = Some(missing.clone());
+    }
+    h.run_steps(3);
+    assert!(
+        h.get_by_role_and_label(Role::Button, &confirm)
+            .accesskit_node()
+            .is_disabled(),
+        "refused declarations keep Confirm disabled even after acknowledgement"
+    );
+    h.get_by_label(&missing);
+    // The session panel behind the review has a disabled button of this name.
+    let review = ct_i18n::tr("take-session-review");
+    h.get_all_by_role_and_label(Role::Button, &review)
+        .find(|n| !n.accesskit_node().is_disabled())
+        .expect("the review's own package check stays enabled")
+        .click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state_mut().commands.pop(),
+        Some(Action::Review),
+        "the package review stays available to re-check corrected declarations"
+    );
+    if let ModalView::Review(review) = &mut h.state_mut().view.modal {
+        review.declaration_error = None;
+    }
+    h.run_steps(2);
     assert_eq!(
         h.state().view.guide.as_ref().unwrap().shots[0].instruction,
         "Literal [link](https://invalid.example)\r\nKeep every word.\u{202e}"

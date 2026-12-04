@@ -1,6 +1,7 @@
 //! Cursor effects drawer and the cursor rows of the clip properties. They apply to
 //! clips of recordings that come with cursor data.
 
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 mod commands;
 pub use commands::Command;
@@ -243,19 +244,25 @@ fn optional<T: Copy + Default>(
     set: fn(&mut CursorEffects, Option<T>),
     controls: impl FnOnce(&mut Ui, &mut T) -> bool,
 ) {
-    weak(ui, label, target.palette);
-    ui.horizontal(|ui| {
-        let mut on = value.is_some();
-        if crate::ui::widgets::row_checkbox(ui, &mut on, &tr(label)).changed() {
-            Command::optional(label, on).execute_on(target.app, &[target.id]);
-        }
-        if let Some(mut v) = value
-            && controls(ui, &mut v)
-        {
-            change(target.app, target.id, true, |fx| set(fx, Some(v)));
-        }
-    });
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            weak(ui, label, target.palette);
+        },
+        |ui| {
+            ui.horizontal(|ui| {
+                let mut on = value.is_some();
+                if crate::ui::widgets::row_checkbox(ui, &mut on, &tr(label)).changed() {
+                    Command::optional(label, on).execute_on(target.app, &[target.id]);
+                }
+                if let Some(mut v) = value
+                    && controls(ui, &mut v)
+                {
+                    change(target.app, target.id, true, |fx| set(fx, Some(v)));
+                }
+            });
+        },
+    );
 }
 
 pub fn properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, palette: &Palette) {
@@ -263,13 +270,21 @@ pub fn properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pal
     Grid::new(("cursor_fx", id))
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            weak(ui, "cursor-show", palette);
-            let mut shown = !fx.hidden;
-            if crate::ui::widgets::row_checkbox(ui, &mut shown, &tr("cursor-show")).changed() {
-                (if shown { Command::Show } else { Command::Hide }).execute_on(app, &[id]);
-            }
-            ui.end_row();
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "cursor-show", palette);
+                },
+                |ui| {
+                    let mut shown = !fx.hidden;
+                    if crate::ui::widgets::row_checkbox(ui, &mut shown, &tr("cursor-show"))
+                        .changed()
+                    {
+                        (if shown { Command::Show } else { Command::Hide }).execute_on(app, &[id]);
+                    }
+                },
+            );
 
             weak(ui, "cursor-size", palette);
             let mut size = fx.scale * 100.0;
@@ -281,15 +296,21 @@ pub fn properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pal
             }
             ui.end_row();
 
-            weak(ui, "cursor-smoothing", palette);
-            let mut smoothing = fx.smoothing * 100.0;
-            if ui
-                .add(Slider::new(&mut smoothing, 0.0..=100.0).suffix(" %"))
-                .changed()
-            {
-                change(app, id, true, |f| f.smoothing = smoothing / 100.0);
-            }
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "cursor-smoothing", palette);
+                },
+                |ui| {
+                    let mut smoothing = fx.smoothing * 100.0;
+                    if ui
+                        .add(Slider::new(&mut smoothing, 0.0..=100.0).suffix(" %"))
+                        .changed()
+                    {
+                        change(app, id, true, |f| f.smoothing = smoothing / 100.0);
+                    }
+                },
+            );
 
             let mut target = Target { app, id, palette };
             optional(
@@ -356,35 +377,41 @@ pub fn properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pal
                 },
             );
             if let Some(mut clicks) = fx.clicks {
-                weak(ui, "cursor-click-style", palette);
-                let before = clicks.style;
-                let response = egui::ComboBox::from_id_salt(("click-style", id))
-                    .selected_text(tr(match clicks.style {
-                        ClickStyle::Rings => "cursor-click-style-rings",
-                        ClickStyle::Target => "cursor-click-target",
-                    }))
-                    .show_choices(ui, |ui| {
-                        ui.selectable_value(
-                            &mut clicks.style,
-                            ClickStyle::Rings,
-                            tr("cursor-click-style-rings"),
-                        );
-                        ui.selectable_value(
-                            &mut clicks.style,
-                            ClickStyle::Target,
-                            tr("cursor-click-target"),
-                        );
-                    })
-                    .response;
-                crate::ui::widgets::accessible_name(&response, &tr("cursor-click-style"));
-                if clicks.style != before {
-                    Command::Feedback(match clicks.style {
-                        ClickStyle::Rings => ClickFeedback::Rings,
-                        ClickStyle::Target => ClickFeedback::Target,
-                    })
-                    .execute_on(target.app, &[id]);
-                }
-                ui.end_row();
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        weak(ui, "cursor-click-style", palette);
+                    },
+                    |ui| {
+                        let before = clicks.style;
+                        let response = egui::ComboBox::from_id_salt(("click-style", id))
+                            .selected_text(tr(match clicks.style {
+                                ClickStyle::Rings => "cursor-click-style-rings",
+                                ClickStyle::Target => "cursor-click-target",
+                            }))
+                            .show_choices(ui, |ui| {
+                                ui.selectable_value(
+                                    &mut clicks.style,
+                                    ClickStyle::Rings,
+                                    tr("cursor-click-style-rings"),
+                                );
+                                ui.selectable_value(
+                                    &mut clicks.style,
+                                    ClickStyle::Target,
+                                    tr("cursor-click-target"),
+                                );
+                            })
+                            .response;
+                        crate::ui::widgets::accessible_name(&response, &tr("cursor-click-style"));
+                        if clicks.style != before {
+                            Command::Feedback(match clicks.style {
+                                ClickStyle::Rings => ClickFeedback::Rings,
+                                ClickStyle::Target => ClickFeedback::Target,
+                            })
+                            .execute_on(target.app, &[id]);
+                        }
+                    },
+                );
             }
             optional(
                 ui,

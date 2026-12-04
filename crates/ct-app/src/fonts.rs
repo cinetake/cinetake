@@ -1,11 +1,14 @@
 //! Font setup.
 //!
 //! The UI uses the platform's UI font when available (Segoe UI on Windows), the
-//! Phosphor icon font, and egui's bundled fonts as the last fallback. CJK fonts are
-//! large, so they are only loaded from the system when a CJK language is active or the
-//! language picker is opened (it shows every language's native name), or visible
-//! caption, annotation, marker, clip or track text requires them. Missing system
-//! fonts are attempted only once per preference, just like successful installations.
+//! Phosphor icon font, and egui's bundled fonts as the last fallback. Arabic and Hebrew
+//! come from the UI font on Windows and from small system fallbacks elsewhere. CJK and
+//! Indic fonts are large, so they are only loaded from the system when a CJK language
+//! is active or the language picker is opened (it shows every language's native name),
+//! or visible caption, annotation, marker, clip or track text requires them. The
+//! "CJK" names below cover this whole optional set. A Hindi UI loads only the Indic
+//! fonts at startup. Missing system fonts are attempted only once per preference, just
+//! like successful installations.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,6 +20,8 @@ use egui::{Context, FontData, FontDefinitions, FontFamily};
 #[derive(Debug, Default)]
 pub struct FontState {
     cjk_for: Option<Language>,
+    /// Indic fonts are installed (alone for a Hindi UI, or with the CJK set).
+    indic: bool,
 }
 
 impl FontState {
@@ -26,23 +31,37 @@ impl FontState {
         self.needs_cjk_for_chars(text.chars())
     }
 
+    /// Also true for Indic scripts while no Indic fonts are installed; they come with
+    /// the CJK set.
     pub(crate) fn needs_cjk_for_chars(&self, mut chars: impl Iterator<Item = char>) -> bool {
-        self.cjk_for.is_none() && chars.any(is_cjk)
+        chars.any(|ch| (self.cjk_for.is_none() && is_cjk(ch)) || (!self.indic && is_indic(ch)))
     }
 
     /// Installs fonts for the given UI language.
     pub fn install(ctx: &Context, language: Language) -> Self {
         let mut state = FontState::default();
         let cjk = language.needs_cjk_font().then_some(language);
-        ctx.set_fonts(build(cjk));
+        let indic = language.needs_indic_font();
+        ctx.set_fonts(build(cjk, indic));
         state.cjk_for = cjk;
+        state.indic = indic || cjk.is_some();
         state
     }
 
     /// Makes sure CJK glyphs are available, preferring the variant of `language`
     /// (Chinese, Japanese and Korean share code points but differ in glyph shapes).
+    /// The Indic fonts come with them.
     pub fn ensure_cjk(&mut self, ctx: &Context, language: Language) {
-        self.ensure_cjk_with(ctx, language, |preferred| build(Some(preferred)));
+        self.ensure_cjk_with(ctx, language, |preferred| build(Some(preferred), true));
+    }
+
+    /// Makes sure the Indic fonts are available without loading the CJK set.
+    fn ensure_indic_with(&mut self, ctx: &Context, build_fonts: impl FnOnce() -> FontDefinitions) {
+        if !self.indic {
+            ctx.set_fonts(build_fonts());
+            self.indic = true;
+            ctx.request_repaint();
+        }
     }
 
     fn ensure_cjk_with(
@@ -59,6 +78,7 @@ impl FontState {
         if self.cjk_for != Some(preferred) {
             ctx.set_fonts(build_fonts(preferred));
             self.cjk_for = Some(preferred);
+            self.indic = true;
             // set_fonts is applied on the next pass and does not itself wake an
             // idle viewport. Schedule that pass only when changing the preference.
             ctx.request_repaint();
@@ -69,6 +89,8 @@ impl FontState {
     pub fn on_language_changed(&mut self, ctx: &Context, language: Language) {
         if language.needs_cjk_font() || self.cjk_for.is_some() {
             self.ensure_cjk(ctx, language);
+        } else if language.needs_indic_font() {
+            self.ensure_indic_with(ctx, || build(None, true));
         }
     }
 }
@@ -86,7 +108,18 @@ fn is_cjk(ch: char) -> bool {
     )
 }
 
-fn build(cjk: Option<Language>) -> FontDefinitions {
+/// Indic scripts (Devanagari to Sinhala) and their extensions.
+fn is_indic(ch: char) -> bool {
+    matches!(ch as u32,
+        0x0900..=0x0DFF | // Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu,
+                          // Kannada, Malayalam, Sinhala
+        0x1CD0..=0x1CFF | // Vedic extensions
+        0xA830..=0xA83F | // Common Indic number forms
+        0xA8E0..=0xA8FF // Devanagari extended
+    )
+}
+
+fn build(cjk: Option<Language>, indic: bool) -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
 
     if let Some(data) = ui_font_candidates().into_iter().find_map(load) {
@@ -96,20 +129,82 @@ fn build(cjk: Option<Language>) -> FontDefinitions {
 
     egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
 
+    // Right-to-left scripts are small enough to be always available, so the language
+    // picker and right-to-left project text never wait for a font.
+    append_fallbacks(&mut fonts, "rtl", rtl_candidates());
+
     if let Some(language) = cjk {
-        for (i, data) in cjk_candidates(language)
-            .into_iter()
-            .filter_map(load)
-            .enumerate()
-        {
-            let name = format!("cjk-{i}");
-            fonts.font_data.insert(name.clone(), Arc::new(data));
-            for family in [FontFamily::Proportional, FontFamily::Monospace] {
-                fonts.families.entry(family).or_default().push(name.clone());
-            }
-        }
+        append_fallbacks(&mut fonts, "cjk", cjk_candidates(language));
+    }
+    if indic || cjk.is_some() {
+        append_fallbacks(&mut fonts, "indic", indic_candidates());
     }
     fonts
+}
+
+/// Adds every installed candidate as a fallback of both font families.
+fn append_fallbacks(fonts: &mut FontDefinitions, prefix: &str, candidates: Vec<Candidate>) {
+    for (i, data) in candidates.into_iter().filter_map(load).enumerate() {
+        let name = format!("{prefix}-{i}");
+        fonts.font_data.insert(name.clone(), Arc::new(data));
+        for family in [FontFamily::Proportional, FontFamily::Monospace] {
+            fonts.families.entry(family).or_default().push(name.clone());
+        }
+    }
+}
+
+/// Arabic and Hebrew fallbacks for UI fonts that lack them. Segoe UI covers both.
+fn rtl_candidates() -> Vec<Candidate> {
+    #[cfg(windows)]
+    let candidates: Vec<Candidate> = Vec::new();
+    #[cfg(target_os = "macos")]
+    let candidates = vec![
+        Candidate::new("/System/Library/Fonts/SFArabic.ttf", 0, 0.0),
+        Candidate::new("/System/Library/Fonts/GeezaPro.ttc", 0, 0.0),
+        Candidate::new("/System/Library/Fonts/ArialHB.ttc", 0, 0.0),
+    ];
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let candidates = vec![
+        Candidate::new(
+            "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+            0,
+            0.0,
+        ),
+        Candidate::new("/usr/share/fonts/noto/NotoSansArabic-Regular.ttf", 0, 0.0),
+        Candidate::new(
+            "/usr/share/fonts/truetype/noto/NotoSansHebrew-Regular.ttf",
+            0,
+            0.0,
+        ),
+        Candidate::new("/usr/share/fonts/noto/NotoSansHebrew-Regular.ttf", 0, 0.0),
+    ];
+    candidates.into_iter().filter(|c| c.path.exists()).collect()
+}
+
+/// Indic fallbacks. Nirmala UI shares Segoe UI's metrics; one collection covers
+/// Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam
+/// and Sinhala.
+fn indic_candidates() -> Vec<Candidate> {
+    #[cfg(windows)]
+    let candidates = vec![Candidate::new(fonts_dir().join("Nirmala.ttc"), 0, 0.0)];
+    #[cfg(target_os = "macos")]
+    let candidates = vec![
+        Candidate::new("/System/Library/Fonts/Kohinoor.ttc", 0, 0.0),
+        Candidate::new("/System/Library/Fonts/KohinoorBangla.ttc", 0, 0.0),
+        Candidate::new("/System/Library/Fonts/Supplemental/Tamil MN.ttc", 0, 0.0),
+    ];
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let candidates = ["Devanagari", "Bengali", "Tamil"]
+        .into_iter()
+        .flat_map(|script| {
+            [
+                format!("/usr/share/fonts/truetype/noto/NotoSans{script}-Regular.ttf"),
+                format!("/usr/share/fonts/noto/NotoSans{script}-Regular.ttf"),
+            ]
+        })
+        .map(|path| Candidate::new(path, 0, 0.0))
+        .collect::<Vec<_>>();
+    candidates.into_iter().filter(|c| c.path.exists()).collect()
 }
 
 fn prepend(fonts: &mut FontDefinitions, family: FontFamily, name: &str) {

@@ -12,10 +12,14 @@ $env:FFMPEG_DIR = Join-Path $fixtureRoot 'sdk'
 $env:PATHEXT = '.EXE'
 $env:RUSTFLAGS = 'fixture-original-rustflags'
 $env:CARGO_ENCODED_RUSTFLAGS = 'fixture-original-encoded-flags'
-$probe = [PSCustomObject]@{ Calls = 0; Arguments = @() }
+$env:CINETAKE_PACKAGE_VERSION = 'fixture-original-version'
+$env:CINETAKE_UPDATE_FEED_URL = 'fixture-original-feed'
+$probe = [PSCustomObject]@{ Calls = 0; Arguments = @(); Version = $null; Feed = $null }
 function cargo {
     $probe.Calls++
     $probe.Arguments = @($args)
+    $probe.Version = $env:CINETAKE_PACKAGE_VERSION
+    $probe.Feed = $env:CINETAKE_UPDATE_FEED_URL
     $global:LASTEXITCODE = 0
 }
 $success = $false
@@ -24,7 +28,11 @@ $markerAtReturn = $false
 $markerTextAtReturn = $null
 $observedExit = $null
 try {
-    & $packager -Version '0.0.0-version-probe' -SpeechHelper (Join-Path $fixtureRoot 'owned-generated-speech.exe')
+    $configuration = @{}
+    if ((Split-Path -Leaf $fixtureRoot) -ne 'no-output') {
+        $configuration.UpdateFeedUrl = 'https://release.example.com/cinetake/windows.json'
+    }
+    & $packager -Version '0.0.0-version-probe' -SpeechHelper (Join-Path $fixtureRoot 'owned-generated-speech.exe') @configuration
     $markerAtReturn = [IO.File]::Exists($marker)
     if ($markerAtReturn) { $markerTextAtReturn = [IO.File]::ReadAllText($marker) }
     $observedExit = $global:LASTEXITCODE
@@ -44,6 +52,10 @@ try {
     NativeExitAtReturn = $observedExit
     BuildCalls = $probe.Calls
     BuildArguments = $probe.Arguments
+    BuildVersion = $probe.Version
+    BuildFeed = $probe.Feed
+    RestoredVersion = $env:CINETAKE_PACKAGE_VERSION
+    RestoredFeed = $env:CINETAKE_UPDATE_FEED_URL
     RestoredFfmpeg = $env:FFMPEG_DIR
     RestoredRustflags = $env:RUSTFLAGS
     RestoredEncodedFlags = $env:CARGO_ENCODED_RUSTFLAGS

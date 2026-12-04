@@ -10,5 +10,5 @@ tools/transcription-helper/words/03-quiet-word-result.patch whitespace=-blank-at
 *.mp4 binary
 *.m4a binary
 # SCORM 1.2 schema files are shipped byte for byte as obtained; keep their CRLF bytes.
-crates/ct-app/src/html_export/scorm12_schemas/*.xsd -text
+crates/ct-app/src/html_export/scorm_controls/*.xsd -text
 *.ico binary

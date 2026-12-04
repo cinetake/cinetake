@@ -125,6 +125,7 @@ fn moving(start: i64) -> Clip {
     c.effects.motion_blur = Some(MotionBlur {
         exposure: ms(900),
         include_camera: false,
+        include_content: false,
     });
     c
 }
@@ -306,6 +307,7 @@ fn no_effect_zero_and_static_transform_keep_exact_old_pixels_and_fast_path() {
     clip_mut(&mut p, id).effects.motion_blur = Some(MotionBlur {
         exposure: Time::ZERO,
         include_camera: false,
+        include_content: false,
     });
     let zero = scene(&p, ms(2500));
     assert_eq!(exposure_count(&zero), 0);
@@ -318,6 +320,7 @@ fn no_effect_zero_and_static_transform_keep_exact_old_pixels_and_fast_path() {
     clip_mut(&mut p, id).effects.motion_blur = Some(MotionBlur {
         exposure: ms(900),
         include_camera: false,
+        include_content: false,
     });
     let static_blur = scene(&p, ms(2500));
     assert_eq!(

@@ -266,7 +266,17 @@ pub(super) fn prepare(app: &mut EditorApp, ctx: &egui::Context, repackage: bool)
     if !idle(app) || app.takes.is_busy() {
         return;
     }
-    let current = if let Some(working) = &app.takes.workspace {
+    // Repackaging writes new declarations around the batch under review. It reads
+    // neither the editor's project nor needs a render context, and the open review
+    // itself holds the editor, so a workspace refresh here would always refuse.
+    let repackaging = repackage && app.takes.ready.is_some();
+    if repackaging && let Err(problem) = jobs::check_declarations(&app.takes.form) {
+        app.takes.error(ct_i18n::tr(problem.message_key()));
+        return;
+    }
+    let current = if repackaging {
+        None
+    } else if let Some(working) = &app.takes.workspace {
         match working.authority.refresh(app).and_then(|w| w.snapshot(app)) {
             Ok(project) => Some(Box::new(jobs::CurrentProject {
                 take_id: working.take_id.clone(),
@@ -280,7 +290,7 @@ pub(super) fn prepare(app: &mut EditorApp, ctx: &egui::Context, repackage: bool)
     } else {
         None
     };
-    let gpu = if !repackage || app.takes.ready.is_none() {
+    let gpu = if !repackaging {
         match app
             .canvas_renderer
             .as_ref()
@@ -301,30 +311,22 @@ pub(super) fn prepare(app: &mut EditorApp, ctx: &egui::Context, repackage: bool)
     };
     app.takes.snapshot = Some(session.snapshot().clone());
     app.takes.stamp = Some(Stamp::capture(app));
-    let form = app.takes.form.clone();
     let language = app.settings.effective_language();
-    let task = if repackage {
-        if let Some(batch) = app.takes.ready.take() {
-            work::Work::Repackage {
-                session,
-                batch,
-                form,
-            }
-        } else {
-            work::Work::Prepare {
-                session,
-                current,
-                form,
-                gpu: gpu.expect("new render context"),
-                language,
-            }
+    let task = if repackaging {
+        work::Work::Repackage {
+            session,
+            batch: app.takes.ready.take().expect("checked outgoing batch"),
+            form: app.takes.form.clone(),
         }
     } else {
+        // A form the shared rules refuse must not lock the user out of the review
+        // that is the only place to correct it: package neutral declarations,
+        // and completion marks the user's own entries as not yet packaged.
         app.takes.ready = None;
         work::Work::Prepare {
             session,
             current,
-            form,
+            form: jobs::packaging_form(&app.takes.form),
             gpu: gpu.expect("new render context"),
             language,
         }
@@ -343,6 +345,7 @@ pub(super) fn prepare(app: &mut EditorApp, ctx: &egui::Context, repackage: bool)
 fn publish(app: &mut EditorApp, ctx: &egui::Context) {
     if !app.takes.form.reviewed
         || app.takes.dirty_declarations
+        || jobs::check_declarations(&app.takes.form).is_err()
         || !app.takes.stamp.as_ref().is_some_and(|s| s.current(app))
     {
         return;

@@ -31,7 +31,7 @@ pub use options::{OutputFit, PassMode, VideoEncoding};
 mod fit;
 pub use fit::{constrain_rasters, fit_scene, rasters_fit};
 mod runner;
-pub use runner::{export, export_with_chapters};
+pub use runner::{export, export_with_background_masks, export_with_chapters};
 
 /// Audio is rendered in blocks of this many frames for audio-only exports.
 const AUDIO_BLOCK: usize = 4096;
@@ -117,6 +117,15 @@ pub enum ExportError {
     /// would silently lack that clip.
     #[error("the source {} cannot be decoded: {error}", path.display())]
     SourceUnreadable { path: PathBuf, error: String },
+    /// A visible clip removes its background but its mask is missing or unreadable,
+    /// so the output would show the clip with its background.
+    #[error(
+        "the background removal mask of {} is not available",
+        unavailable.source.display()
+    )]
+    BackgroundMaskUnavailable {
+        unavailable: crate::background_masks::MaskUnavailable,
+    },
     #[error("the export was cancelled")]
     Cancelled,
     #[error("nothing to export in the selected range")]
@@ -207,6 +216,8 @@ struct WriterContext<'a> {
     movie_timescale: Option<u32>,
     /// The metadata of the file: the marking of synthetic media, or nothing.
     metadata: &'a [(String, String)],
+    /// Masks of clips that remove their background; None has no masks.
+    background_masks: Option<&'a crate::background_masks::BackgroundMasks>,
 }
 
 fn export_inner(
@@ -580,6 +591,14 @@ fn export_video(
     let pixel_scale = fit::pixel_scale(project.settings.canvas, size, job.fit);
     let mut scene_cache = SceneCache::new();
     scene_cache.set_max_texture_dimension(gpu.device.limits().max_texture_dimension_2d);
+    let no_masks;
+    let background_masks = match writer.background_masks {
+        Some(masks) => masks,
+        None => {
+            no_masks = crate::background_masks::BackgroundMasks::none();
+            &no_masks
+        }
+    };
     let started = Instant::now();
     for i in 0..total {
         if cancel.load(Ordering::Relaxed) {
@@ -606,6 +625,7 @@ fn export_video(
                 |id| frames.frame(project, id, t),
                 SceneOptions {
                     audio_frame,
+                    background_masks: Some(background_masks),
                     ..Default::default()
                 },
             )
@@ -616,6 +636,10 @@ fn export_video(
         if let Some(error) = frames.take_failure() {
             return Err(error);
         }
+        if let Some(unavailable) = background_masks.take_unavailable() {
+            return Err(ExportError::BackgroundMaskUnavailable { unavailable });
+        }
+        background_masks.finish_frame();
         let mut scene = fit_scene(scene, size, job.fit);
         fit::constrain_rasters(&mut scene, gpu.device.limits().max_texture_dimension_2d);
         compositor
@@ -779,6 +803,28 @@ pub fn render_frame_with_fit_interruptible(
     gpu: Option<&GpuContext>,
     cancel: &AtomicBool,
 ) -> Result<Vec<u8>, ExportError> {
+    render_frame_with_masks(
+        project,
+        t,
+        size,
+        fit,
+        gpu,
+        cancel,
+        &crate::background_masks::BackgroundMasks::none(),
+    )
+}
+
+/// [`render_frame_with_fit_interruptible`] with the masks of clips that remove their
+/// background. A visible clip without its mask refuses the frame.
+pub fn render_frame_with_masks(
+    project: &Project,
+    t: Time,
+    size: [u32; 2],
+    fit: OutputFit,
+    gpu: Option<&GpuContext>,
+    cancel: &AtomicBool,
+    background_masks: &crate::background_masks::BackgroundMasks,
+) -> Result<Vec<u8>, ExportError> {
     if cancel.load(Ordering::Relaxed) {
         return Err(ExportError::Cancelled);
     }
@@ -817,6 +863,7 @@ pub fn render_frame_with_fit_interruptible(
             |id| frames.frame(project, id, t),
             SceneOptions {
                 audio_frame,
+                background_masks: Some(background_masks),
                 ..Default::default()
             },
         )
@@ -826,6 +873,9 @@ pub fn render_frame_with_fit_interruptible(
     }
     if let Some(error) = frames.take_failure() {
         return Err(error);
+    }
+    if let Some(unavailable) = background_masks.take_unavailable() {
+        return Err(ExportError::BackgroundMaskUnavailable { unavailable });
     }
     let mut scene = fit_scene(scene, size, fit);
     fit::constrain_rasters(&mut scene, gpu.device.limits().max_texture_dimension_2d);

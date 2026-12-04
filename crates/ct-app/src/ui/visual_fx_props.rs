@@ -1,12 +1,13 @@
 //! "Visual effects" section of the clip properties: every effect of the clip as a
 //! collapsible group with its settings, a reset and a remove button.
 
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use ct_engine::layer_style::has_visual_effects;
 use ct_i18n::tr;
 use ct_model::effects::{
-    Border, COLOR_PRESETS, ChromaKey, ColorAdjust, DeviceKind, DropShadow, Glow, MaskShape,
-    MotionBlur, RoundedCorners, VisualEffects,
+    BackgroundRemoval, Border, COLOR_PRESETS, ChromaKey, ColorAdjust, DeviceKind, DropShadow, Glow,
+    MaskShape, MotionBlur, RoundedCorners, VisualEffects,
 };
 use ct_model::{Clip, ClipId, EditError, Time};
 use egui::collapsing_header::CollapsingState;
@@ -75,7 +76,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, palette: 
     ui.horizontal(|ui| {
         ui.label(RichText::new(icon::MAGIC_WAND).color(brand::ACCENT_HOVER));
         ui.label(RichText::new(tr("prop-visual-fx")).strong());
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
             ui.menu_button(format!("{}  {}", icon::PLUS, tr("visual-fx-add")), |ui| {
                 let addable = FxKind::ALL
                     .into_iter()
@@ -132,7 +133,7 @@ fn group(
             ui.label(RichText::new(kind.icon()).color(brand::ACCENT_HOVER));
             ui.label(tr(kind.label()));
             let mut action = None;
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
                 let remove = Command::Remove(kind);
                 if icon_button(ui, icon::TRASH, &remove.label(), remove.enabled(app)).clicked() {
                     action = Some(HeaderAction::Remove);
@@ -156,20 +157,24 @@ fn group(
                 .num_columns(2)
                 .min_col_width(LABEL_WIDTH)
                 .spacing([8.0, 6.0])
-                .show(ui, |ui| controls(ui, app, clip, fx, kind, palette));
+                .show_in_direction(ui, |ui| controls(ui, app, clip, fx, kind, palette));
             if kind == FxKind::Lut {
                 lut_status(ui, app, fx, palette);
             }
             if kind == FxKind::MotionBlur {
-                motion_camera::show(ui, app, clip.id);
-                let include_camera = app
+                motion_camera::show(ui, app, clip.id, motion_camera::MotionOption::Camera);
+                motion_camera::show(ui, app, clip.id, motion_camera::MotionOption::Content);
+                let blur = app
                     .project()
                     .timeline
                     .clip(clip.id)
-                    .and_then(|clip| clip.effects.motion_blur)
-                    .is_some_and(|blur| blur.include_camera);
+                    .and_then(|clip| clip.effects.motion_blur);
+                let include_camera = blur.is_some_and(|blur| blur.include_camera);
+                let include_content = blur.is_some_and(|blur| blur.include_content);
                 ui.label(
-                    RichText::new(tr(if include_camera {
+                    RichText::new(tr(if include_content {
+                        "fx-motion-content-scope"
+                    } else if include_camera {
                         "fx-motion-camera-scope"
                     } else {
                         "fx-motion-blur-scope"
@@ -204,6 +209,7 @@ fn controls(
     let id = clip.id;
     match kind {
         FxKind::ChromaKey => chroma_key(ui, app, id, fx, palette),
+        FxKind::BackgroundRemoval => background_removal(ui, app, id, fx, palette),
         FxKind::Color => color(ui, app, id, fx, palette),
         FxKind::Lut => lut(ui, app, id, fx, palette),
         FxKind::Mask => mask(ui, app, id, fx, palette),
@@ -226,13 +232,19 @@ fn controls(
                 change(app, id, true, |f| f.border = Some(border));
             }
             ui.end_row();
-            weak(ui, "prop-width", palette);
-            if let Some(width) = pixels(ui, border.width, 100.0) {
-                change(app, id, true, |f| {
-                    f.border = Some(Border { width, ..border })
-                });
-            }
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "prop-width", palette);
+                },
+                |ui| {
+                    if let Some(width) = pixels(ui, border.width, 100.0) {
+                        change(app, id, true, |f| {
+                            f.border = Some(Border { width, ..border })
+                        });
+                    }
+                },
+            );
         }
         FxKind::Shadow => {
             let Some(mut shadow) = fx.shadow else { return };
@@ -242,26 +254,32 @@ fn controls(
                 change(app, id, true, |f| f.shadow = Some(shadow));
             }
             ui.end_row();
-            weak(ui, "fx-offset", palette);
-            ui.horizontal(|ui| {
-                let mut changed = false;
-                for (axis, label) in [(0, "X"), (1, "Y")] {
-                    ui.label(RichText::new(label).color(palette.text_weak));
-                    changed |= ui
-                        .add(
-                            DragValue::new(&mut shadow.offset[axis])
-                                .range(-400.0..=400.0)
-                                .speed(0.5)
-                                .suffix(" px")
-                                .max_decimals(1),
-                        )
-                        .changed();
-                }
-                if changed {
-                    change(app, id, true, |f| f.shadow = Some(shadow));
-                }
-            });
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "fx-offset", palette);
+                },
+                |ui| {
+                    ui.horizontal(|ui| {
+                        let mut changed = false;
+                        for (axis, label) in [(0, "X"), (1, "Y")] {
+                            ui.label(RichText::new(label).color(palette.text_weak));
+                            changed |= ui
+                                .add(
+                                    DragValue::new(&mut shadow.offset[axis])
+                                        .range(-400.0..=400.0)
+                                        .speed(0.5)
+                                        .suffix(" px")
+                                        .max_decimals(1),
+                                )
+                                .changed();
+                        }
+                        if changed {
+                            change(app, id, true, |f| f.shadow = Some(shadow));
+                        }
+                    });
+                },
+            );
             weak(ui, "fx-blur", palette);
             if let Some(blur) = pixels(ui, shadow.blur, 150.0) {
                 change(app, id, true, |f| {
@@ -277,11 +295,17 @@ fn controls(
                 change(app, id, true, |f| f.glow = Some(glow));
             }
             ui.end_row();
-            weak(ui, "fx-radius", palette);
-            if let Some(radius) = pixels(ui, glow.radius, 150.0) {
-                change(app, id, true, |f| f.glow = Some(Glow { radius, ..glow }));
-            }
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, "fx-radius", palette);
+                },
+                |ui| {
+                    if let Some(radius) = pixels(ui, glow.radius, 150.0) {
+                        change(app, id, true, |f| f.glow = Some(Glow { radius, ..glow }));
+                    }
+                },
+            );
             weak(ui, "fx-intensity", palette);
             if let Some(intensity) = percent(ui, glow.intensity, 0.0..=2.0) {
                 change(app, id, true, |f| f.glow = Some(Glow { intensity, ..glow }));
@@ -362,13 +386,89 @@ fn chroma_key(ui: &mut Ui, app: &mut EditorApp, id: ClipId, fx: &VisualEffects, 
         ("fx-despill", |k| &mut k.despill),
     ];
     for (label, field) in fields {
-        weak(ui, label, palette);
-        if let Some(v) = percent(ui, *field(&mut key), 0.0..=1.0) {
-            *field(&mut key) = v;
-            change(app, id, true, |f| f.chroma_key = Some(key));
-        }
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                weak(ui, label, palette);
+            },
+            |ui| {
+                if let Some(v) = percent(ui, *field(&mut key), 0.0..=1.0) {
+                    *field(&mut key) = v;
+                    change(app, id, true, |f| f.chroma_key = Some(key));
+                }
+            },
+        );
     }
+}
+
+fn background_removal(
+    ui: &mut Ui,
+    app: &mut EditorApp,
+    id: ClipId,
+    fx: &VisualEffects,
+    palette: &Palette,
+) {
+    use crate::mask_analysis::ClipMask;
+    let Some(removal) = fx.background_removal else {
+        return;
+    };
+    weak(ui, "fx-bgr-mask", palette);
+    ui.vertical(|ui| match crate::mask_analysis::clip_status(app, id) {
+        ClipMask::NoModel => {
+            ui.label(tr("fx-bgr-status-no-model"));
+            let setup = crate::actions::Action::BackgroundRemovalModel;
+            if ui.button(setup.label()).clicked() {
+                app.execute(ui.ctx(), setup);
+            }
+        }
+        ClipMask::NoCache => {
+            ui.label(tr("fx-bgr-status-no-cache"));
+        }
+        ClipMask::Unavailable => {
+            ui.label(tr("fx-bgr-status-unavailable"));
+        }
+        ClipMask::Waiting | ClipMask::Running(_) => {
+            if let ClipMask::Running(fraction) = crate::mask_analysis::clip_status(app, id) {
+                ui.add(egui::ProgressBar::new(fraction).show_percentage());
+                ui.label(tr("fx-bgr-status-running"));
+            } else {
+                ui.label(tr("fx-bgr-status-waiting"));
+            }
+            if ui.button(Command::CancelMasks.label()).clicked() {
+                Command::CancelMasks.execute(app);
+            }
+        }
+        ClipMask::Ready => {
+            ui.label(tr("fx-bgr-status-ready"));
+        }
+        ClipMask::Failed(failure) => {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                ct_i18n::tr!("fx-bgr-status-failed", reason = failure.message()),
+            );
+            if ui.button(Command::RetryMask.label()).clicked() {
+                Command::RetryMask.execute(app);
+            }
+        }
+    });
+    ui.end_row();
+    weak(ui, "fx-bgr-edge", palette);
+    if let Some(edge) = percent(ui, removal.edge, -1.0..=1.0) {
+        change(app, id, true, |f| {
+            f.background_removal = Some(BackgroundRemoval { edge, ..removal })
+        });
+    }
+    ui.end_row();
+    weak(ui, "fx-softness", palette);
+    if let Some(softness) = percent(ui, removal.softness, 0.0..=1.0) {
+        change(app, id, true, |f| {
+            f.background_removal = Some(BackgroundRemoval {
+                softness,
+                ..removal
+            })
+        });
+    }
+    ui.end_row();
 }
 
 /// Name of the look `adjust` matches, if any.
@@ -407,13 +507,19 @@ fn color(ui: &mut Ui, app: &mut EditorApp, id: ClipId, fx: &VisualEffects, palet
         ("fx-temperature", |c| &mut c.temperature),
     ];
     for (label, field) in fields {
-        weak(ui, label, palette);
-        let mut copy = adjust;
-        if let Some(v) = percent(ui, *field(&mut copy), -1.0..=1.0) {
-            *field(&mut copy) = v;
-            change(app, id, true, |f| f.color = Some(copy));
-        }
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                weak(ui, label, palette);
+            },
+            |ui| {
+                let mut copy = adjust;
+                if let Some(v) = percent(ui, *field(&mut copy), -1.0..=1.0) {
+                    *field(&mut copy) = v;
+                    change(app, id, true, |f| f.color = Some(copy));
+                }
+            },
+        );
     }
     weak(ui, "fx-gamma", palette);
     let mut gamma = adjust.gamma;
@@ -439,15 +545,21 @@ fn lut(ui: &mut Ui, app: &mut EditorApp, id: ClipId, fx: &VisualEffects, palette
         Command::ChooseLut.execute(app);
     }
     ui.end_row();
-    weak(ui, "prop-strength", palette);
-    if let Some(strength) = percent(ui, filter.strength, 0.0..=1.0) {
-        change(app, id, true, |f| {
-            if let Some(l) = &mut f.lut {
-                l.strength = strength;
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            weak(ui, "prop-strength", palette);
+        },
+        |ui| {
+            if let Some(strength) = percent(ui, filter.strength, 0.0..=1.0) {
+                change(app, id, true, |f| {
+                    if let Some(l) = &mut f.lut {
+                        l.strength = strength;
+                    }
+                });
             }
-        });
-    }
-    ui.end_row();
+        },
+    );
 }
 
 /// The LUT's file name and what it holds, or why it is not applied (below the grid,
@@ -603,19 +715,31 @@ fn region_controls(
     });
     ui.end_row();
     for (i, label) in [(2, "prop-width"), (3, "prop-height")] {
-        weak(ui, label, palette);
-        edit(ui, i);
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                weak(ui, label, palette);
+            },
+            |ui| {
+                edit(ui, i);
+            },
+        );
     }
     if changed {
         change(app, id, true, |f| set(f, Region { rect, ..region }));
     }
     if region.shape == MaskShape::Rectangle {
-        weak(ui, "prop-corner-radius", palette);
-        if let Some(radius) = pixels(ui, region.radius, 400.0) {
-            change(app, id, true, |f| set(f, Region { radius, ..region }));
-        }
-        ui.end_row();
+        crate::ui::direction::cells(
+            ui,
+            |ui| {
+                weak(ui, "prop-corner-radius", palette);
+            },
+            |ui| {
+                if let Some(radius) = pixels(ui, region.radius, 400.0) {
+                    change(app, id, true, |f| set(f, Region { radius, ..region }));
+                }
+            },
+        );
     }
     weak(ui, "prop-feather", palette);
     if let Some(feather) = pixels(ui, region.feather, 200.0) {
@@ -651,19 +775,25 @@ fn freeze_region(ui: &mut Ui, app: &mut EditorApp, clip: &Clip, palette: &Palett
     weak(ui, "fx-freeze-frame", palette);
     ui.label(RichText::new(freeze.frame.timecode(app.frame_rate())).monospace());
     ui.end_row();
-    ui.label("");
-    let button = Button::new(format!(
-        "{}  {}",
-        icon::CROSSHAIR,
-        tr("fx-freeze-use-playhead")
-    ));
-    if ui
-        .add_enabled(Command::SampleFreeze.enabled(app), button)
-        .clicked()
-    {
-        Command::SampleFreeze.execute(app);
-    }
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            ui.label("");
+        },
+        |ui| {
+            let button = Button::new(format!(
+                "{}  {}",
+                icon::CROSSHAIR,
+                tr("fx-freeze-use-playhead")
+            ));
+            if ui
+                .add_enabled(Command::SampleFreeze.enabled(app), button)
+                .clicked()
+            {
+                Command::SampleFreeze.execute(app);
+            }
+        },
+    );
     ui.label("");
     let editing = app.state.canvas.region_edit == Some(id);
     let name = tr("fx-freeze-edit");
@@ -728,21 +858,27 @@ fn device_frame(
         Command::Preset(Preset::device(kind)).execute(app);
     }
     ui.end_row();
-    weak(ui, "fx-finish", palette);
-    ui.horizontal(|ui| {
-        for (light, label) in [(false, "fx-finish-dark"), (true, "fx-finish-light")] {
-            if ui
-                .selectable_label(frame.light == light, tr(label))
-                .clicked()
-            {
-                Command::Preset(if light {
-                    Preset::DeviceLight
-                } else {
-                    Preset::DeviceDark
-                })
-                .execute(app);
-            }
-        }
-    });
-    ui.end_row();
+    crate::ui::direction::cells(
+        ui,
+        |ui| {
+            weak(ui, "fx-finish", palette);
+        },
+        |ui| {
+            ui.horizontal(|ui| {
+                for (light, label) in [(false, "fx-finish-dark"), (true, "fx-finish-light")] {
+                    if ui
+                        .selectable_label(frame.light == light, tr(label))
+                        .clicked()
+                    {
+                        Command::Preset(if light {
+                            Preset::DeviceLight
+                        } else {
+                            Preset::DeviceDark
+                        })
+                        .execute(app);
+                    }
+                }
+            });
+        },
+    );
 }

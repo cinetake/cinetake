@@ -2108,6 +2108,8 @@ scene-package-unknown = 来歴は不明
 scene-package-nonsynthetic = この録画は合成コンテンツではないと申告します
 scene-package-synthetic = この録画に合成コンテンツが含まれると申告します
 scene-package-declarer = 申告するユーザーの名前
+scene-package-confirmer = AI に関する情報を確認する人の名前
+scene-package-confirmer-required = パッケージには、録画のうち AI で生成された部分と、それを確認した人が記載されます。パッケージを作成するには名前を入力してください。
 scene-package-reason = 合成の理由コード（英小文字とハイフン）
 scene-package-deepfake = ディープフェイクの開示判断
 scene-package-genai = YouTube の生成 AI に関する開示判断
@@ -2223,6 +2225,8 @@ take-session-reviewed = 送信するすべてのテイク、割り当て、バ�
 take-session-rights-note = これらの申告は、含まれるすべてのレンダリング済みテイクに適用されます。独立したファイルとして再配布する許可は、その素材を編集、レンダリング、公開する許可とは別です。
 take-session-redistributable = 含まれるレンダリング済みテイクを独立したファイルとして再配布することを許可します
 take-session-license-limit = 添付するUTF8ライセンスは1 MiB以下である必要があります。
+take-session-declarer-required = 出自を申告するには、申告するユーザーの名前が必要です。
+take-session-declarations-invalid = 権利と出自を確認してください。ライセンスと権利の根拠は空にできません。理由コードには英小文字、数字、ハイフンのみを使用します。添付するライセンスは空にできません。
 take-session-provenance = 出力内容の出自に関する申告
 take-session-unmarked-only = 以下の申告は、書き出したファイルに表示情報が記録されていないテイクにのみ適用されます。
 take-session-provenance-note = 既定の出自は「不明」です。名前、収録方法、ファイルのハッシュは出自の証明にはなりません。アプリは、あなたが明示した申告を認証しません。
@@ -2487,6 +2491,9 @@ fx-motion-camera-transition-unavailable = この移動カメラの画像/3Dト�
 fx-motion-exclude-camera = コンポジションカメラを除外
 
 fx-motion-camera-blur-note = ぼかしトランジションでカメラのブラーを使うには、サンプル時点でのクリップの位置・スケール・回転が一定である必要があります。
+fx-motion-include-content = アニメーションする内容を含める
+fx-motion-exclude-content = アニメーションする内容を除外
+fx-motion-content-scope = 露光の各サンプルでクリップ全体を描き直します：不透明度、トリミング、コーナーピン、シンプルなトランジション、カーソル、テキストと Lottie のアニメーション、グループ内の動き。動画フレームは再生ヘッド位置の画像のままなので、動画内の動きは変わりません。描画に最大 9 倍の時間がかかることがあります。
 
 # Explicit offline HTML automation grant.
 automation-grant-html = HTMLの保存先を選択…
@@ -2637,3 +2644,14 @@ project-import-issue-io-011 = 保存先を使用できません。すでに存�
 project-import-issue-io-012 = プロジェクトフォルダーを作成できませんでした。
 project-import-issue-limit = パッケージがこの読み込みの上限を超えています。
 project-import-issue-cancelled = キャンセルされました。
+
+# Windows application updates
+action-check-for-updates = アップデートを確認
+prefs-auto-check-updates = 起動時にアップデートを自動確認
+updates-checking = アップデートを確認中…
+updates-available = バージョン { $version } が利用できます。
+updates-open-release = ダウンロードページを開く
+updates-current = 最新バージョンを使用しています。
+updates-unconfigured = このビルドにはアップデートの配信元が設定されていません。
+updates-failed = アップデートを確認できませんでした。後でもう一度お試しください。
+updates-available-notice = バージョン { $version } が利用できます。ヘルプ → アップデートを確認を開いてください。

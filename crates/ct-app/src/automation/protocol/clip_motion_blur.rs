@@ -6,7 +6,13 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "state", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ClipMotionBlur {
     None {},
-    Saved { exposure: I64, include_camera: bool },
+    Saved {
+        exposure: I64,
+        include_camera: bool,
+        /// Absent means false; older readers never see a true value omitted.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        include_content: bool,
+    },
 }
 
 #[cfg(test)]
@@ -64,6 +70,21 @@ mod tests {
                 assert!(request(edit).validate().is_ok());
             }
         }
+        // Optional content flag: true round-trips, false is never written back.
+        let mut content = wire.clone();
+        content["include_content"] = json!(true);
+        let edit: Edit = serde_json::from_value(content.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&edit).unwrap(), content);
+        content["include_content"] = json!(false);
+        let edit: Edit = serde_json::from_value(content).unwrap();
+        assert_eq!(serde_json::to_value(&edit).unwrap(), wire);
+        let mut bad = wire.clone();
+        bad["include_content"] = json!("true");
+        assert!(serde_json::from_value::<Edit>(bad).is_err());
+        let saved =
+            json!({"state":"saved","exposure":"0","include_camera":false,"include_content":true});
+        let summary: ClipMotionBlur = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(serde_json::to_value(summary).unwrap(), saved);
         for ticks in [-1, 705_600_001, i64::MIN, i64::MAX] {
             let mut bad = wire.clone();
             bad["exposure"] = json!(ticks.to_string());

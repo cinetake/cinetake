@@ -1,5 +1,7 @@
 //! Project-wide annotation palette/font editing with a draft and one Apply command.
 
+use crate::ui::direction::GridExt as _;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use ct_i18n::tr;
 use ct_model::project_theme::{ProjectTheme, ThemePreset};
@@ -48,7 +50,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
         .resizable(false)
         .collapsible(false)
         .default_width(440.0)
-        .show(ui.ctx(), |ui| {
+        .show_mirrored(ui.ctx(), |ui| {
             ui.label(tr("project-theme-description"));
             ui.label(ct_i18n::tr!("project-theme-count", count = count as i64));
             ui.add_space(8.0);
@@ -67,7 +69,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
             egui::Grid::new("project_theme_fields")
                 .num_columns(2)
                 .spacing([12.0, 8.0])
-                .show(ui, |ui| {
+                .show_in_direction(ui, |ui| {
                     for (name, color) in [
                         ("project-theme-fill", &mut state.draft.palette.fill),
                         ("project-theme-text", &mut state.draft.palette.text),
@@ -79,34 +81,47 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
                         color_button(ui, color, &name);
                         ui.end_row();
                     }
-                    ui.label(tr("project-theme-font"));
-                    let response = ui.add(
-                        egui::TextEdit::singleline(&mut state.draft.font).desired_width(260.0),
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("project-theme-font"));
+                        },
+                        |ui| {
+                            let response = ui.add(
+                                egui::TextEdit::singleline(&mut state.draft.font)
+                                    .desired_width(260.0),
+                            );
+                            accessible_name(&response, &tr("project-theme-font"));
+                        },
                     );
-                    accessible_name(&response, &tr("project-theme-font"));
-                    ui.end_row();
-                    ui.label(tr("project-theme-installed-fonts"));
-                    let response = egui::ComboBox::from_id_salt("project_theme_fonts")
-                        .selected_text(tr("project-theme-choose-font"))
-                        .height(240.0)
-                        .show_choices(ui, |ui| {
-                            for font in app
-                                .state
-                                .font_families
-                                .get_or_insert_with(ct_draw::font_families)
-                                .iter()
-                            {
-                                if ui
-                                    .selectable_label(state.draft.font == *font, font)
-                                    .clicked()
-                                {
-                                    state.draft.font = font.clone();
-                                }
-                            }
-                        })
-                        .response;
-                    accessible_name(&response, &tr("project-theme-installed-fonts"));
-                    ui.end_row();
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("project-theme-installed-fonts"));
+                        },
+                        |ui| {
+                            let response = egui::ComboBox::from_id_salt("project_theme_fonts")
+                                .selected_text(tr("project-theme-choose-font"))
+                                .height(240.0)
+                                .show_choices(ui, |ui| {
+                                    for font in app
+                                        .state
+                                        .font_families
+                                        .get_or_insert_with(ct_draw::font_families)
+                                        .iter()
+                                    {
+                                        if ui
+                                            .selectable_label(state.draft.font == *font, font)
+                                            .clicked()
+                                        {
+                                            state.draft.font = font.clone();
+                                        }
+                                    }
+                                })
+                                .response;
+                            accessible_name(&response, &tr("project-theme-installed-fonts"));
+                        },
+                    );
                 });
             ui.label(RichText::new(tr("project-theme-font-hint")).small());
             preview(ui, &mut state);

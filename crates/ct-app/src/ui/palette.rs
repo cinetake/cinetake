@@ -1,5 +1,6 @@
 //! Command palette (Ctrl+K): search and run any action by name.
 
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 use egui::{
     Align2, Context, Frame, Id, Key, Margin, Modal, Modifiers, RichText, ScrollArea, TextEdit, vec2,
@@ -46,7 +47,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     let modal = Modal::new(id)
         .area(area)
         .frame(Frame::popup(&ctx.global_style()).inner_margin(Margin::same(10)))
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             ui.set_width(540.0);
             let edit = ui.add(
                 TextEdit::singleline(&mut state.query)

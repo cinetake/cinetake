@@ -16,10 +16,13 @@ BOUND = 32 * 1024 * 1024
 ASSETS = {
     "imsmanifest.xml", "index.html", "player.js", "player.css", "training.js",
     "training.css", "scorm12.js", "scorm-bootstrap.js", "video.mp4",
-    "imscp_rootv1p1p2.xsd", "imsmd_rootv1p2p1.xsd", "adlcp_rootv1p2.xsd", "ims_xml.xsd",
 }
 CP = "http://www.imsproject.org/xsd/imscp_rootv1p1p2"
 ADL = "http://www.adlnet.org/xsd/adlcp_rootv1p2"
+XSI = "http://www.w3.org/2001/XMLSchema-instance"
+# Root control files packaged once approved files fill the application's slot.
+CONTROLS = {"imscp_rootv1p1p2.xsd", "adlcp_rootv1p2.xsd", "ims_xml.xsd"}
+SCHEMA_LOCATION = f"{CP} imscp_rootv1p1p2.xsd {ADL} adlcp_rootv1p2.xsd"
 DOMAIN = b"ct-html SCORM 1.2 export fingerprint v1"
 
 
@@ -49,7 +52,7 @@ def check_zip32(raw, entries, require):
     # searching compressed/content bytes for signatures that may occur by chance.
     require(len(raw) >= 22 and raw[-22:-18] == b"PK\x05\x06", "classic final ZIP EOCD")
     _, disk, directory_disk, on_disk, total, size, offset, comment = struct.unpack("<4s4H2IH", raw[-22:])
-    require(disk == directory_disk == comment == 0 and on_disk == total == 13, "single-disk ZIP32 with thirteen entries")
+    require(disk == directory_disk == comment == 0 and on_disk == total == 9, "single-disk ZIP32 with nine entries")
     require(offset + size == len(raw) - 22, "no ZIP64 locator/end record between directory and EOCD")
     require(raw[offset:offset + 4] == b"PK\x01\x02", "central directory location")
     for entry in entries:
@@ -72,11 +75,14 @@ def check_zip32(raw, entries, require):
         check_extra(raw[position + 30 + name_len:data_start], require)
 
 
-def check_manifest(raw, require):
+def check_manifest(raw, require, controls=False):
     require(b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper(), "no XML DTD or entities")
     root = ET.fromstring(raw.decode("utf-8"))
     ns = lambda name: "{" + CP + "}" + name
     require(root.tag == ns("manifest"), "root SCORM manifest namespace")
+    location = root.get("{" + XSI + "}schemaLocation")
+    require(location == (SCHEMA_LOCATION if controls else None),
+            "schema declarations match the packaged control files")
     require(root.findtext(ns("metadata") + "/" + ns("schema")) == "ADL SCORM"
             and root.findtext(ns("metadata") + "/" + ns("schemaversion")) == "1.2", "SCORM 1.2 metadata")
     collections = root.findall(ns("organizations"))
@@ -93,7 +99,7 @@ def check_manifest(raw, require):
             and resource.get("{" + ADL + "}scormtype") == "sco"
             and resource.get("href") == "index.html", "one SCO launches root index.html")
     files = [node.get("href") for node in resource.findall(ns("file"))]
-    require(len(files) == 8 and set(files) == {a for a in ASSETS if a != "imsmanifest.xml" and not a.endswith(".xsd")}, "manifest exact local payload inventory")
+    require(len(files) == 8 and set(files) == ASSETS - {"imsmanifest.xml"}, "manifest exact local payload inventory")
     require(all(node.tag == ns("file") for node in resource), "no resource dependencies or unlisted children")
     return {"organization": organizations[0].get("identifier"), "resource": resource.get("identifier"),
             "launch": resource.get("href"), "files": files}
@@ -213,6 +219,8 @@ def main():
     parser.add_argument("--ffprobe", type=Path)
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--controls", action="store_true",
+                        help="expect the three installed root control files and their manifest declaration")
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
     shared, shared_path = load_shared(repo)
@@ -259,7 +267,9 @@ def main():
         payloads, assets = {}, {}
         with zipfile.ZipFile(output) as archive:
             entries = archive.infolist()
-            require(len(entries) == 13 and set(archive.namelist()) == ASSETS, "exact thirteen unique SCORM assets")
+            expected = ASSETS | CONTROLS if args.controls else ASSETS
+            require(len(entries) == len(expected) and set(archive.namelist()) == expected,
+                    "exact unique SCORM assets")
             require(sum(entry.file_size for entry in entries) <= BOUND, "expanded package exceeds 32 MiB")
             check_zip32(archive_bytes, entries, require)
             for entry in entries:
@@ -269,7 +279,7 @@ def main():
                 (extracted / entry.filename).write_bytes(data)
                 payloads[entry.filename] = data
                 assets[entry.filename] = {"bytes": len(data), "sha256": sha(data)}
-        manifest = check_manifest(payloads["imsmanifest.xml"], require)
+        manifest = check_manifest(payloads["imsmanifest.xml"], require, args.controls)
         fingerprint = check_html(payloads["index.html"], payloads["video.mp4"], shared)
         probe_args = ["-v", "error", "-show_streams", "-show_chapters", "-show_format", "-of", "json", extracted / "video.mp4"]
         require(run_child(ffprobe, probe_args, "probe", evidence, state, 30, env) == 0, "ffprobe failed")

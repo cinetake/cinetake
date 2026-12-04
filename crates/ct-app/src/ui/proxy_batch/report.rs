@@ -1,5 +1,6 @@
 use super::*;
 use crate::proxies::{BatchPhase, Status};
+use crate::ui::direction::ShowMirrored as _;
 
 fn phase(app: &EditorApp, phase: &BatchPhase) -> String {
     match phase {
@@ -60,7 +61,7 @@ pub(super) fn show(ctx: &Context, app: &mut EditorApp) {
         .default_pos(position)
         .default_width(width)
         .resizable(true)
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             ui.label(ct_i18n::tr!(
                 "proxy-batch-count",
                 items = report.selected_entries as i64,

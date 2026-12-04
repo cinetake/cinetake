@@ -507,3 +507,5 @@ fn actual_prepare_review_publish_reuse_mute_undo_and_reopen() {
         assert_eq!(fs::read(path).unwrap(), bytes);
     }
 }
+
+mod provenance;

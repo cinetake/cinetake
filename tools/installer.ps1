@@ -81,7 +81,7 @@ $arguments = @(
     "/DSourceDir=$package",
     "/DOutputDir=$dist",
     "/DOutputBase=$outputBase",
-    "/DSetupIcon=$(Join-Path $root 'crates/ct-app/assets/icon/cinetake.ico')"
+    "/DSetupIcon=$(Join-Path $root 'crates/ct-brand/assets/app-icon.ico')"
 )
 
 $signing = $null

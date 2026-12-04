@@ -31,6 +31,9 @@ use crate::ui::tools::Tool;
 mod auto_proxy_tests;
 mod automation_seek;
 #[cfg(test)]
+#[path = "app/background_mask_tests.rs"]
+mod background_mask_tests;
+#[cfg(test)]
 #[path = "app/launch_file_tests.rs"]
 mod launch_file_tests;
 #[cfg(test)]
@@ -95,6 +98,8 @@ pub struct UiState {
     pub show_preferences: bool,
     pub preferences: crate::preferences::State,
     pub show_about: bool,
+    pub(crate) update_check: crate::update_check::State,
+    pub(crate) background_model: crate::background_model::State,
     pub canvas: ui::canvas::CanvasState,
     pub fullscreen_preview: ui::fullscreen_preview::State,
     pub recorder_region: ui::recorder_region::State,
@@ -162,6 +167,8 @@ impl Default for UiState {
             show_preferences: false,
             preferences: Default::default(),
             show_about: false,
+            update_check: Default::default(),
+            background_model: Default::default(),
             canvas: Default::default(),
             fullscreen_preview: Default::default(),
             recorder_region: Default::default(),
@@ -240,6 +247,7 @@ pub struct EditorApp {
     pub composition_levels: crate::composition_levels::CompositionLevels,
     pub silence_review: crate::silence_review::Review,
     pub transcription_review: crate::transcription_review::Review,
+    pub(crate) mask_analysis: crate::mask_analysis::Analysis,
     pub alignment_review: crate::alignment_review::Review,
     pub timed_layout_review: crate::timed_layout_review::Review,
     pub screenshot_tutorial: crate::screenshot_tutorial::Review,
@@ -394,6 +402,7 @@ impl EditorApp {
             composition_levels: crate::composition_levels::CompositionLevels::new(ctx),
             silence_review: crate::silence_review::Review::new(ctx),
             transcription_review: crate::transcription_review::Review::new(ctx),
+            mask_analysis: Default::default(),
             alignment_review: crate::alignment_review::Review::new(ctx),
             timed_layout_review: Default::default(),
             screenshot_tutorial: Default::default(),
@@ -674,6 +683,8 @@ impl EditorApp {
             | Action::AddTrack
             | Action::About
             | Action::Quit => true,
+            Action::CheckForUpdates => cfg!(windows),
+            Action::BackgroundRemovalModel => true,
             Action::PackProject | Action::UnpackProject => {
                 !self.state.project_package.is_busy()
                     && self.state.batch_export.is_none()
@@ -1946,6 +1957,7 @@ impl EditorApp {
             || self.state.palette.is_some()
             || self.state.show_preferences
             || self.state.show_about
+            || self.state.update_check.open
             || self.state.pending.is_some()
             || self.can_offer_recovery()
             || self.state.export_dialog.is_some()
@@ -2260,6 +2272,8 @@ impl EditorApp {
                 self.fonts.ensure_cjk(ctx, self.applied_language);
                 self.state.show_preferences = true;
             }
+            Action::CheckForUpdates => self.state.update_check.check_manually(ctx),
+            Action::BackgroundRemovalModel => crate::background_model::open(self, ctx),
             Action::About => self.state.show_about = true,
             Action::ToggleTools => {
                 self.settings.show_tools = !self.settings.show_tools;
@@ -2651,6 +2665,8 @@ impl EditorApp {
         ui::audio_stream::begin_frame(self, ui.ctx());
         crate::embedded_artwork::begin_frame(self, ui.ctx());
         crate::transcription_review::update(self, ui.ctx());
+        crate::background_model::update(self, ui.ctx());
+        crate::mask_analysis::update(self, ui.ctx());
         crate::alignment_review::update(self, ui.ctx());
         crate::timed_layout_review::update(self);
         crate::training_review::update(self);
@@ -2663,6 +2679,7 @@ impl EditorApp {
         ui::captions::fade_durations::sync(self);
         self.show_frame(ui);
         crate::transcription_review::show_window(self, ui.ctx());
+        crate::background_model::show_window(self, ui.ctx());
         crate::alignment_review::show_window(self, ui.ctx());
         crate::timed_layout_review::show_window(self, ui.ctx());
         crate::training_review::show_window(self, ui.ctx());
@@ -2675,6 +2692,8 @@ impl EditorApp {
         crate::automation::panel::show_window(self, ui.ctx());
         crate::automation::tick(self, ui.ctx());
         crate::transcription_review::update(self, ui.ctx());
+        crate::background_model::update(self, ui.ctx());
+        crate::mask_analysis::update(self, ui.ctx());
         crate::alignment_review::update(self, ui.ctx());
         crate::timed_layout_review::update(self);
         crate::training_review::update(self);
@@ -2753,6 +2772,18 @@ impl EditorApp {
         }
         self.handle_shortcuts(&ctx);
         self.handle_dropped_files(&ctx);
+        if let Some(version) = self.state.update_check.poll()
+            && self.settings.auto_check_updates
+        {
+            let message = ct_i18n::tr!("updates-available-notice", version = version);
+            self.notify(message, false);
+        }
+        if self.settings.auto_check_updates
+            && !self.modal_owns_input()
+            && !self.state.fullscreen_preview.is_open()
+        {
+            self.state.update_check.check_automatically(&ctx);
+        }
         self.media.poll(&ctx);
         self.poll_recording_recovery();
         ui::library::update(self);
@@ -2780,6 +2811,8 @@ impl EditorApp {
             self.state.playhead = self.player.position();
         }
 
+        // Right-to-left languages mirror the shell from this pass on.
+        ui::direction::set_rtl(&ctx, self.applied_language.is_rtl());
         if self.state.fullscreen_preview.is_open() {
             ui::fullscreen_preview::show(ui, self);
         } else {
@@ -2796,6 +2829,7 @@ impl EditorApp {
             ui::proxy_batch::show(&ctx, self);
             ui::preferences::show(&ctx, self);
             ui::about::show(&ctx, self);
+            self.state.update_check.show(&ctx);
             ui::goto_time::show(&ctx, self);
             ui::project_theme::show(ui, self);
             ui::project_format::show(ui, self);
@@ -2999,6 +3033,8 @@ fn works_while_typing(action: Action) -> bool {
         | Action::TimelineZoomIn
         | Action::TimelineZoomOut
         | Action::TimelineZoomFit
+        | Action::CheckForUpdates
+        | Action::BackgroundRemovalModel
         | Action::About
         | Action::Quit => true,
         Action::Undo
@@ -3128,6 +3164,8 @@ fn waits_for_drag(action: Action) -> bool {
         | Action::NextMarker
         | Action::LoopPlayback
         | Action::ToggleSnapping
+        | Action::CheckForUpdates
+        | Action::BackgroundRemovalModel
         | Action::About
         | Action::Quit => false,
     }

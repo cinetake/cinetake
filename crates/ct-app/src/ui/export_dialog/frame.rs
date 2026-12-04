@@ -37,7 +37,12 @@ pub(crate) fn write_frame_png(
 }
 
 pub(crate) fn start_frame(ctx: &Context, app: &mut EditorApp, path: PathBuf) -> bool {
-    start_frame_with(ctx, app, path, |task, cancel| task.write(&cancel))
+    // The frame is rendered with the finished masks, read by decoders of its own.
+    let masks = app.mask_analysis.masks().bindings();
+    start_frame_with(ctx, app, path, move |task, cancel| {
+        let masks = ct_engine::background_masks::BackgroundMasks::new(masks).unwrap_or_default();
+        task.write_with_masks(&cancel, &masks)
+    })
 }
 
 pub(crate) fn start_frame_with(

@@ -15,6 +15,7 @@ pub(crate) fn show_review(ui: &mut Ui, review: &OutgoingReview, form: &mut Expor
             actions.commands.push(Action::ChooseDestination);
         }
         let can_confirm = review.can_confirm
+            && review.declaration_error.is_none()
             && !review.takes.is_empty()
             && form.reviewed
             && form.destination.is_some()
@@ -31,6 +32,10 @@ pub(crate) fn show_review(ui: &mut Ui, review: &OutgoingReview, form: &mut Expor
     });
     if let Some(destination) = &form.destination {
         text::literal(ui, &mut actions, &destination.display().to_string(), false);
+    }
+    // Above the scroll area, so the reason Confirm waits stays in view.
+    if let Some(error) = &review.declaration_error {
+        ui.colored_label(ui.visuals().error_fg_color, error);
     }
     if let Some(warning) = &review.warning {
         text::literal(ui, &mut actions, warning, true);

@@ -360,6 +360,9 @@ pub struct SceneOptions<'a> {
     pub audio_spectrum: Option<&'a ct_draw::SpectrumDisplay>,
     /// Validated per-annotation source dispatch; supersedes legacy global signals.
     pub audio_frame: Option<&'a crate::audio_levels::AudioFrame<'a>>,
+    /// Masks of clips that remove their background. None draws such clips without a
+    /// mask and records nothing (thumbnails and other side previews).
+    pub background_masks: Option<&'a crate::background_masks::BackgroundMasks>,
 }
 
 #[derive(Clone, Copy)]
@@ -419,8 +422,7 @@ fn build_scene_inner(
         path,
         options,
         camera_rasters,
-        outer_time,
-        audio_owner,
+        ..
     } = scope;
     cache.begin_scene();
     let bg = project.settings.background;
@@ -440,14 +442,95 @@ fn build_scene_inner(
             // unsupported saved effect as a silently different unblurred picture.
             continue;
         }
-        let sampling = match crate::motion_blur::sampling(
-            project,
-            clip,
-            track,
-            t,
-            camera,
-            !options.bypass_current_camera,
-        ) {
+        let content = clip
+            .effects
+            .motion_blur
+            .is_some_and(|blur| blur.include_content);
+        if content {
+            match crate::motion_blur::content_sampling(
+                project,
+                clip,
+                track,
+                t,
+                camera,
+                !options.bypass_current_camera,
+            ) {
+                Ok(Some(content)) => {
+                    let raster_scale = pixel_scale * camera.scale;
+                    let runtime_id = scopes.clip(path, clip.id);
+                    let mut samples: Vec<Vec<Layer>> = Vec::with_capacity(content.times.len());
+                    for (index, sample) in content.times.iter().enumerate() {
+                        // Clamped boundary samples repeat a time; reuse that picture.
+                        let layers = match index.checked_sub(1) {
+                            Some(previous) if content.times[previous] == *sample => {
+                                samples[previous].clone()
+                            }
+                            _ => clip_layers(
+                                project,
+                                clip,
+                                track,
+                                *sample,
+                                false,
+                                ClipScales {
+                                    raster: raster_scale,
+                                    sampled: content.max_scale,
+                                },
+                                cache,
+                                frame,
+                                scopes,
+                                scope,
+                                &mut active_groups,
+                                None,
+                            )
+                            .unwrap_or_default(),
+                        };
+                        samples.push(layers);
+                    }
+                    if samples.iter().all(Vec::is_empty) {
+                        continue; // Invisible throughout the exposure.
+                    }
+                    match content.picture(samples, raster_scale, cache.max_texture_dimension()) {
+                        Some(layer) => groups.push((track, clip.id, vec![layer])),
+                        // Never substitute a sharp picture for a refused exposure.
+                        None => cache.record_sample_error(
+                            crate::scene_cache::MotionBlurSampleError {
+                                clip: runtime_id,
+                                reason:
+                                    crate::scene_cache::MotionBlurSampleFailure::InvalidTransform,
+                            }
+                            .into(),
+                        ),
+                    }
+                    continue;
+                }
+                // Static, zero or inactive exposure keeps the ordinary picture.
+                Ok(None) => {}
+                Err(reason) => {
+                    cache.record_sample_error(
+                        crate::scene_cache::MotionBlurSampleError {
+                            clip: scopes.clip(path, clip.id),
+                            reason,
+                        }
+                        .into(),
+                    );
+                    continue;
+                }
+            }
+        }
+        let sampling = match (!content)
+            .then(|| {
+                crate::motion_blur::sampling(
+                    project,
+                    clip,
+                    track,
+                    t,
+                    camera,
+                    !options.bypass_current_camera,
+                )
+            })
+            .transpose()
+            .map(Option::flatten)
+        {
             Ok(sampling) => sampling,
             Err(reason) => {
                 cache.record_sample_error(
@@ -462,250 +545,29 @@ fn build_scene_inner(
         };
         let raster_scale = pixel_scale * camera.scale;
         let sampled_scale = sampling.as_ref().map_or(1.0, |samples| samples.max_scale);
-        let content_scale = raster_scale * sampled_scale;
         let neutral = sampling
             .as_ref()
             .is_some_and(|samples| !samples.defer_picture);
-        let Some(pl) = placement_picture(project, clip, track, t, neutral) else {
-            continue;
-        };
-        if pl.opacity <= 0.0 {
-            continue;
-        }
-        let mut transform = pl.transform;
         let runtime_id = scopes.clip(path, clip.id);
-        let content = match &clip.source {
-            ClipSource::Group(group) => {
-                let child = crate::nested::child_project(project, group);
-                let mut child_path = path.to_vec();
-                child_path.push(clip.id);
-                active_groups.push(runtime_id);
-                let texture_limit = cache.max_texture_dimension();
-                let child_cache = cache.groups.entry(runtime_id).or_default();
-                child_cache.set_max_texture_dimension(texture_limit);
-                let canvas = child.settings.canvas;
-                let displayed =
-                    pl.full_transform.a.hypot(pl.full_transform.b) / canvas[0].max(1) as f32;
-                let scene = build_scene_inner(
-                    &child,
-                    source_time(project, clip, t),
-                    content_scale * displayed,
-                    child_cache,
-                    frame,
-                    scopes,
-                    SceneScope {
-                        path: &child_path,
-                        options: SceneOptions {
-                            bypass_current_camera: false,
-                            ..options
-                        },
-                        ..scope
-                    },
-                );
-                if let Some(error) = child_cache.sample_error() {
-                    cache.record_sample_error(error);
-                }
-                // Rasterize the subcomposition at its displayed scale, so enlarging
-                // a group does not first flatten sharp text into a smaller texture.
-                let allocation_scale = (displayed * sampled_scale)
-                    .min(4096.0 / canvas[0].max(canvas[1]).max(1) as f32);
-                let size =
-                    canvas.map(|value| (value as f32 * allocation_scale).ceil().max(1.0) as u32);
-                let scene = if !camera_rasters && size != scene.size {
-                    scale_scene(scene, size)
-                } else {
-                    scene
-                };
-                LayerContent::Composition(Box::new(scene))
-            }
-            ClipSource::Color(c) => LayerContent::Solid(c.map(|v| v as f32 / 255.0)),
-            ClipSource::Background(bg) => {
-                LayerContent::Procedural(crate::backgrounds::procedural(bg, clip.source_time(t)))
-            }
-            ClipSource::Media { .. } => match frame(runtime_id) {
-                Some(image) => LayerContent::PremultipliedImage(image),
-                None => continue,
+        let Some(mut clip_layers) = clip_layers(
+            project,
+            clip,
+            track,
+            t,
+            neutral,
+            ClipScales {
+                raster: raster_scale,
+                sampled: sampled_scale,
             },
-            ClipSource::Svg(artwork) => {
-                let display_scale = pl.full_transform.a.hypot(pl.full_transform.b)
-                    / artwork.viewport[0].max(1) as f32;
-                let texture_limit = cache.max_texture_dimension();
-                let Some(image) = cache.svg_rasters.image(
-                    runtime_id,
-                    artwork,
-                    content_scale * display_scale,
-                    texture_limit,
-                ) else {
-                    continue;
-                };
-                LayerContent::PremultipliedImage(image)
-            }
-            ClipSource::Lottie(artwork) => {
-                let display_scale = pl.full_transform.a.hypot(pl.full_transform.b)
-                    / artwork.viewport[0].max(1) as f32;
-                let texture_limit = cache.max_texture_dimension();
-                let Some(image) = cache.svg_rasters.lottie_image(
-                    runtime_id,
-                    artwork,
-                    source_time(project, clip, t),
-                    content_scale * display_scale,
-                    texture_limit,
-                ) else {
-                    if let Some(error) = cache.svg_rasters.sample_error() {
-                        cache.record_lottie_sample_error(error);
-                    }
-                    continue;
-                };
-                LayerContent::PremultipliedImage(image)
-            }
-            ClipSource::Annotation(a) => match a.kind {
-                AnnotationKind::Effect(effect) => {
-                    let fill = a.style.fill.unwrap_or([255, 236, 64, 255]);
-                    let kind = match effect.kind {
-                        ModelEffect::Blur => EffectKind::Blur {
-                            radius: effect.amount,
-                        },
-                        ModelEffect::Pixelate => EffectKind::Pixelate {
-                            block: effect.amount,
-                        },
-                        ModelEffect::Highlight => EffectKind::Highlight {
-                            color: [fill[0], fill[1], fill[2]].map(|v| v as f32 / 255.0),
-                            strength: effect.amount,
-                        },
-                        // Dims the whole canvas around it.
-                        ModelEffect::Spotlight => EffectKind::Spotlight { dim: effect.amount },
-                    };
-                    LayerContent::Effect(Effect {
-                        kind,
-                        ellipse: effect.ellipse,
-                        feather: effect.feather,
-                    })
-                }
-                _ => {
-                    // Includes the zoom of transitions.
-                    let scale = pl.scale;
-                    let mut animated = (**a).clone();
-                    let reveal = clip.transform.evaluated(t - clip.start).text;
-                    if reveal < 1.0
-                        && let Some(text) = &mut animated.text
-                    {
-                        let count = (text.text.chars().count() as f32 * reveal.clamp(0.0, 1.0))
-                            .floor() as usize;
-                        text.text = text.text.chars().take(count).collect();
-                    }
-                    let signals = if a.is_audio_visualizer() {
-                        if let Some(audio) = options.audio_frame {
-                            let Some(signals) =
-                                audio.signal(path, clip.id, outer_time, audio_owner)
-                            else {
-                                continue;
-                            };
-                            // Only the validated scene adapter can provide local signals.
-                            // The saved annotation and unscoped raster guards stay intact.
-                            animated.audio_source =
-                                ct_model::annotation::AudioVisualizerSource::Composition;
-                            Some(signals)
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    };
-                    let (levels, waveform, spectrum) = match signals.as_ref() {
-                        Some(signal) => (
-                            Some(signal.levels),
-                            signal.waveform.as_deref(),
-                            signal.spectrum.as_deref(),
-                        ),
-                        None => (
-                            options.audio_levels,
-                            options.audio_waveform,
-                            options.audio_spectrum,
-                        ),
-                    };
-                    let Some((image, margin)) = cache.annotations.image_at_with_audio_signals(
-                        runtime_id,
-                        &animated,
-                        scale * raster_scale,
-                        t - clip.start,
-                        levels,
-                        waveform,
-                        spectrum,
-                    ) else {
-                        continue;
-                    };
-                    // The image covers the box plus its margin.
-                    let rotation = clip.transform.rotation.at(t - clip.start);
-                    let center = pl.full_transform.apply(0.5, 0.5);
-                    let size = [
-                        (a.size[0] + 2.0 * margin) * scale,
-                        (a.size[1] + 2.0 * margin) * scale,
-                    ];
-                    // Wipes crop the whole image (annotations are never stored rotated,
-                    // so `uv` is the crop in box orientation): the quad shrinks with the
-                    // texture coordinates, so the drawing is cut, not stretched.
-                    transform = sub_rect(&Affine2::rect(center, size, rotation), pl.uv);
-                    LayerContent::PremultipliedImage(image)
-                }
-            },
+            cache,
+            frame,
+            scopes,
+            scope,
+            &mut active_groups,
+            sampling.as_ref(),
+        ) else {
+            continue;
         };
-        // A device frame casts the clip's shadow and glow from under it and covers its
-        // edge.
-        let frame = crate::device_frames::drawn_frame(clip).and_then(|frame| {
-            let cache = &mut cache.device_frames;
-            crate::device_frames::frame_layers(
-                project,
-                clip,
-                runtime_id,
-                frame,
-                &pl,
-                content_scale,
-                cache,
-            )
-        });
-        let (under, over) = frame.map_or((None, None), |f| (f.under, Some(f.over)));
-        let mut clip_layers: Vec<Layer> = under.into_iter().collect();
-        let mut layer = Layer::new(content, transform);
-        layer.opacity = pl.opacity;
-        layer.uv = pl.uv;
-        layer.fade = pl.fade;
-        layer.style = crate::layer_style::layer_style_at(clip, &pl, cache, t);
-        // The cursor spotlight goes into the clip's own style; the other cursor layers
-        // are drawn over the clip.
-        let mut cursor = Vec::new();
-        if matches!(clip.source, ClipSource::Media { .. }) {
-            cursor_layers(
-                project,
-                clip,
-                t,
-                (&pl, content_scale),
-                cache,
-                &mut layer,
-                &mut cursor,
-            );
-        }
-        clip_layers.push(layer);
-        clip_layers.extend(cursor);
-        if let Some(over) = over {
-            clip_layers.push(over);
-            crate::device_frames::fade_as_one(clip, pl.opacity, &mut clip_layers);
-        }
-        if let Some(sampling) = &sampling {
-            sampling.center_styles(&mut clip_layers);
-        }
-        if let Some(pin) = &clip.transform.corner_pin
-            && let Some(warp) = corner_warp(pl.full_transform, pin.at(t - clip.start))
-        {
-            if matches!(clip.source, ClipSource::Annotation(ref a) if matches!(a.kind,AnnotationKind::Effect(_)))
-            {
-                for layer in &mut clip_layers {
-                    layer.perspective =
-                        Some(warp.then(ct_render::Projective2::affine(layer.transform)));
-                }
-            } else {
-                clip_layers = vec![warp_layers(clip_layers, project.settings.canvas, warp)];
-            }
-        }
         if let Some(sampling) = sampling {
             if sampling.defer_picture {
                 deferred.insert(
@@ -785,6 +647,274 @@ fn build_scene_inner(
         background: bg.map(|v| v as f32 / 255.0),
         layers,
     }
+}
+
+/// Scale factors for one clip picture: target pixels per canvas pixel including the
+/// center camera, and the greatest transform-exposure sample magnification.
+#[derive(Clone, Copy)]
+struct ClipScales {
+    raster: f32,
+    sampled: f32,
+}
+
+/// Every layer of one clip at owner time `t`, in canvas space, including its device
+/// frame, cursor and corner pin. `neutral` draws the own pose at identity for a
+/// transform exposure; `styles` adjusts the layers before the corner pin.
+#[allow(clippy::too_many_arguments)]
+fn clip_layers(
+    project: &Project,
+    clip: &Clip,
+    track: usize,
+    t: Time,
+    neutral: bool,
+    scales: ClipScales,
+    cache: &mut SceneCache,
+    frame: &mut dyn FnMut(ClipId) -> Option<ImageData>,
+    scopes: &crate::nested::Scopes,
+    scope: SceneScope<'_>,
+    active_groups: &mut Vec<ClipId>,
+    styles: Option<&crate::motion_blur::Sampling>,
+) -> Option<Vec<Layer>> {
+    let SceneScope {
+        path,
+        options,
+        camera_rasters,
+        outer_time,
+        audio_owner,
+    } = scope;
+    let raster_scale = scales.raster;
+    let sampled_scale = scales.sampled;
+    let content_scale = raster_scale * sampled_scale;
+    let runtime_id = scopes.clip(path, clip.id);
+    let pl = placement_picture(project, clip, track, t, neutral)?;
+    if pl.opacity <= 0.0 {
+        return None;
+    }
+    let mut transform = pl.transform;
+    let content = match &clip.source {
+        ClipSource::Group(group) => {
+            let child = crate::nested::child_project(project, group);
+            let mut child_path = path.to_vec();
+            child_path.push(clip.id);
+            active_groups.push(runtime_id);
+            let texture_limit = cache.max_texture_dimension();
+            let child_cache = cache.groups.entry(runtime_id).or_default();
+            child_cache.set_max_texture_dimension(texture_limit);
+            let canvas = child.settings.canvas;
+            let displayed =
+                pl.full_transform.a.hypot(pl.full_transform.b) / canvas[0].max(1) as f32;
+            let scene = build_scene_inner(
+                &child,
+                source_time(project, clip, t),
+                content_scale * displayed,
+                child_cache,
+                frame,
+                scopes,
+                SceneScope {
+                    path: &child_path,
+                    options: SceneOptions {
+                        bypass_current_camera: false,
+                        ..options
+                    },
+                    ..scope
+                },
+            );
+            if let Some(error) = child_cache.sample_error() {
+                cache.record_sample_error(error);
+            }
+            // Rasterize the subcomposition at its displayed scale, so enlarging
+            // a group does not first flatten sharp text into a smaller texture.
+            let allocation_scale =
+                (displayed * sampled_scale).min(4096.0 / canvas[0].max(canvas[1]).max(1) as f32);
+            let size = canvas.map(|value| (value as f32 * allocation_scale).ceil().max(1.0) as u32);
+            let scene = if !camera_rasters && size != scene.size {
+                scale_scene(scene, size)
+            } else {
+                scene
+            };
+            LayerContent::Composition(Box::new(scene))
+        }
+        ClipSource::Color(c) => LayerContent::Solid(c.map(|v| v as f32 / 255.0)),
+        ClipSource::Background(bg) => {
+            LayerContent::Procedural(crate::backgrounds::procedural(bg, clip.source_time(t)))
+        }
+        ClipSource::Media { .. } => LayerContent::PremultipliedImage(frame(runtime_id)?),
+        ClipSource::Svg(artwork) => {
+            let display_scale =
+                pl.full_transform.a.hypot(pl.full_transform.b) / artwork.viewport[0].max(1) as f32;
+            let texture_limit = cache.max_texture_dimension();
+            let image = cache.svg_rasters.image(
+                runtime_id,
+                artwork,
+                content_scale * display_scale,
+                texture_limit,
+            )?;
+            LayerContent::PremultipliedImage(image)
+        }
+        ClipSource::Lottie(artwork) => {
+            let display_scale =
+                pl.full_transform.a.hypot(pl.full_transform.b) / artwork.viewport[0].max(1) as f32;
+            let texture_limit = cache.max_texture_dimension();
+            let Some(image) = cache.svg_rasters.lottie_image(
+                runtime_id,
+                artwork,
+                source_time(project, clip, t),
+                content_scale * display_scale,
+                texture_limit,
+            ) else {
+                if let Some(error) = cache.svg_rasters.sample_error() {
+                    cache.record_lottie_sample_error(error);
+                }
+                return None;
+            };
+            LayerContent::PremultipliedImage(image)
+        }
+        ClipSource::Annotation(a) => match a.kind {
+            AnnotationKind::Effect(effect) => {
+                let fill = a.style.fill.unwrap_or([255, 236, 64, 255]);
+                let kind = match effect.kind {
+                    ModelEffect::Blur => EffectKind::Blur {
+                        radius: effect.amount,
+                    },
+                    ModelEffect::Pixelate => EffectKind::Pixelate {
+                        block: effect.amount,
+                    },
+                    ModelEffect::Highlight => EffectKind::Highlight {
+                        color: [fill[0], fill[1], fill[2]].map(|v| v as f32 / 255.0),
+                        strength: effect.amount,
+                    },
+                    // Dims the whole canvas around it.
+                    ModelEffect::Spotlight => EffectKind::Spotlight { dim: effect.amount },
+                };
+                LayerContent::Effect(Effect {
+                    kind,
+                    ellipse: effect.ellipse,
+                    feather: effect.feather,
+                })
+            }
+            _ => {
+                // Includes the zoom of transitions.
+                let scale = pl.scale;
+                let mut animated = (**a).clone();
+                let reveal = clip.transform.evaluated(t - clip.start).text;
+                if reveal < 1.0
+                    && let Some(text) = &mut animated.text
+                {
+                    let count = (text.text.chars().count() as f32 * reveal.clamp(0.0, 1.0)).floor()
+                        as usize;
+                    text.text = text.text.chars().take(count).collect();
+                }
+                let signals = if a.is_audio_visualizer() {
+                    if let Some(audio) = options.audio_frame {
+                        let signals = audio.signal(path, clip.id, outer_time, audio_owner)?;
+                        // Only the validated scene adapter can provide local signals.
+                        // The saved annotation and unscoped raster guards stay intact.
+                        animated.audio_source =
+                            ct_model::annotation::AudioVisualizerSource::Composition;
+                        Some(signals)
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let (levels, waveform, spectrum) = match signals.as_ref() {
+                    Some(signal) => (
+                        Some(signal.levels),
+                        signal.waveform.as_deref(),
+                        signal.spectrum.as_deref(),
+                    ),
+                    None => (
+                        options.audio_levels,
+                        options.audio_waveform,
+                        options.audio_spectrum,
+                    ),
+                };
+                let (image, margin) = cache.annotations.image_at_with_audio_signals(
+                    runtime_id,
+                    &animated,
+                    scale * raster_scale,
+                    t - clip.start,
+                    levels,
+                    waveform,
+                    spectrum,
+                )?;
+                // The image covers the box plus its margin.
+                let rotation = clip.transform.rotation.at(t - clip.start);
+                let center = pl.full_transform.apply(0.5, 0.5);
+                let size = [
+                    (a.size[0] + 2.0 * margin) * scale,
+                    (a.size[1] + 2.0 * margin) * scale,
+                ];
+                // Wipes crop the whole image (annotations are never stored rotated,
+                // so `uv` is the crop in box orientation): the quad shrinks with the
+                // texture coordinates, so the drawing is cut, not stretched.
+                transform = sub_rect(&Affine2::rect(center, size, rotation), pl.uv);
+                LayerContent::PremultipliedImage(image)
+            }
+        },
+    };
+    // A device frame casts the clip's shadow and glow from under it and covers its
+    // edge.
+    let frame = crate::device_frames::drawn_frame(clip).and_then(|frame| {
+        let cache = &mut cache.device_frames;
+        crate::device_frames::frame_layers(
+            project,
+            clip,
+            runtime_id,
+            frame,
+            &pl,
+            content_scale,
+            cache,
+        )
+    });
+    let (under, over) = frame.map_or((None, None), |f| (f.under, Some(f.over)));
+    let mut clip_layers: Vec<Layer> = under.into_iter().collect();
+    let mut layer = Layer::new(content, transform);
+    layer.opacity = pl.opacity;
+    layer.uv = pl.uv;
+    layer.fade = pl.fade;
+    layer.style = crate::layer_style::layer_style_at(clip, &pl, cache, t);
+    if let Some(masks) = options.background_masks {
+        masks.apply(project, clip, runtime_id, t, &mut layer);
+    }
+    // The cursor spotlight goes into the clip's own style; the other cursor layers
+    // are drawn over the clip.
+    let mut cursor = Vec::new();
+    if matches!(clip.source, ClipSource::Media { .. }) {
+        cursor_layers(
+            project,
+            clip,
+            t,
+            (&pl, content_scale),
+            cache,
+            &mut layer,
+            &mut cursor,
+        );
+    }
+    clip_layers.push(layer);
+    clip_layers.extend(cursor);
+    if let Some(over) = over {
+        clip_layers.push(over);
+        crate::device_frames::fade_as_one(clip, pl.opacity, &mut clip_layers);
+    }
+    if let Some(sampling) = styles {
+        sampling.center_styles(&mut clip_layers);
+    }
+    if let Some(pin) = &clip.transform.corner_pin
+        && let Some(warp) = corner_warp(pl.full_transform, pin.at(t - clip.start))
+    {
+        if matches!(clip.source, ClipSource::Annotation(ref a) if matches!(a.kind,AnnotationKind::Effect(_)))
+        {
+            for layer in &mut clip_layers {
+                layer.perspective =
+                    Some(warp.then(ct_render::Projective2::affine(layer.transform)));
+            }
+        } else {
+            clip_layers = vec![warp_layers(clip_layers, project.settings.canvas, warp)];
+        }
+    }
+    Some(clip_layers)
 }
 
 /// Maps canvas pixels through the clip's perspective corners.
@@ -1097,7 +1227,9 @@ fn scale_scene_inner(scene: &mut Scene, target: [u32; 2], rasters: bool) {
             let target =
                 crate::motion_blur::target_size(exposure.size, sx, sy, exposure.max_dimension);
             crate::motion_blur::resize(exposure, target);
-            crate::camera::prepare_rasters(&mut exposure.source);
+            for source in exposure.sources_mut() {
+                crate::camera::prepare_rasters(source);
+            }
         }
         if let Some(matte) = &mut layer.matte {
             if let Some(backdrop) = &mut matte.backdrop {

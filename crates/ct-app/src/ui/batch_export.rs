@@ -1,5 +1,6 @@
 //! Editable export queue with one cancellable background worker.
 
+use crate::ui::direction::ShowMirrored as _;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -223,7 +224,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
     let finished = state.finished();
-    let modal = Modal::new(Id::new("batch-export")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("batch-export")).show_mirrored(ctx, |ui| {
         ui.set_width(670.0);
         ui.heading(tr("batch-title"));
         ui.label(tr("batch-hint"));

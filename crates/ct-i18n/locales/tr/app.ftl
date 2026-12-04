@@ -2117,6 +2117,8 @@ scene-package-unknown = Köken bilinmiyor
 scene-package-nonsynthetic = Bu kaydın sentetik olmadığını beyan ediyorum
 scene-package-synthetic = Bu kayıtta sentetik içerik bulunduğunu beyan ediyorum
 scene-package-declarer = Beyanda bulunan kullanıcının adı
+scene-package-confirmer = Yapay zekâ bilgilerini onaylayan kişinin adı
+scene-package-confirmer-required = Paket, kaydın yapay zekâ ile oluşturulan bölümlerini ve bunu kimin onayladığını belirtir. Paketi oluşturmak için adınızı girin.
 scene-package-reason = Sentetik içerik gerekçe kodu (küçük harfler ve kısa çizgiler)
 scene-package-deepfake = Deepfake açıklama kararı
 scene-package-genai = YouTube üretken yapay zekâ açıklama kararı
@@ -2232,6 +2234,8 @@ take-session-reviewed = Gönderilecek tüm çekimleri, atamaları, sürümleri, 
 take-session-rights-note = Bu beyanlar, dahil edilen tüm işlenmiş çekimler için geçerlidir. Ayrı bir dosyayı yeniden dağıtma izni, kaynaklarını düzenleme, işleme veya yayımlama izninden ayrıdır.
 take-session-redistributable = Dahil edilen işlenmiş çekimlerin ayrı dosyalar olarak yeniden dağıtılmasına izin veriyorum
 take-session-license-limit = Eklenen UTF8 lisansının boyutu 1 MiB değerini aşmamalıdır.
+take-session-declarer-required = Köken beyanı için beyanda bulunan kullanıcının adı gerekir.
+take-session-declarations-invalid = Hakları ve kökeni kontrol edin: lisans ve hak bilgisi kaynağı boş olamaz, gerekçe kodu yalnızca küçük harf, rakam ve kısa çizgi içerir ve eklenen lisans boş olamaz.
 take-session-provenance = Çıktı için köken beyanları
 take-session-unmarked-only = Aşağıdaki beyan yalnızca oluşturulan dosyasında işaret bulunmayan çekimler için geçerlidir.
 take-session-provenance-note = Varsayılan köken bilinmiyordur. Adlar, yakalama yöntemleri ve dosya özetleri kökeni kanıtlamaz. Uygulama, açık beyanlarınızın doğruluğunu tasdik etmez.
@@ -2496,6 +2500,9 @@ fx-motion-camera-transition-unavailable = Hareketli kamerayla bu görüntü/3B g
 fx-motion-exclude-camera = Kompozisyon kamerasını hariç tut
 
 fx-motion-camera-blur-note = Bulanık geçişler, yalnızca klibin örneklenen konumu, ölçeği ve dönüşü sabit kaldığında kamera bulanıklığını destekler.
+fx-motion-include-content = Animasyonlu içeriği dahil et
+fx-motion-exclude-content = Animasyonlu içeriği hariç tut
+fx-motion-content-scope = Klibin tamamını her pozlama örneğinde yeniden çizer: opaklık, kırpma, köşe sabitleme, basit geçişler, imleç, metin ve Lottie animasyonu ile gruplardaki hareket. Video kareleri oynatma kafasındaki görüntü olarak kalır, bu nedenle videodaki hareket değişmez. İşleme dokuz kata kadar uzun sürebilir.
 
 # Explicit offline HTML automation grant.
 automation-grant-html = HTML hedefi seç…
@@ -2646,3 +2653,14 @@ project-import-issue-io-011 = Hedef kullanılamıyor: zaten var ya da bir klasö
 project-import-issue-io-012 = Proje klasörü oluşturulamadı.
 project-import-issue-limit = Paket bu içe aktarmanın bir sınırını aşıyor.
 project-import-issue-cancelled = İptal edildi.
+
+# Windows application updates
+action-check-for-updates = Güncellemeleri denetle
+prefs-auto-check-updates = Başlangıçta güncellemeleri otomatik olarak denetle
+updates-checking = Güncellemeler denetleniyor…
+updates-available = { $version } sürümü kullanılabilir.
+updates-open-release = İndirme sayfasını aç
+updates-current = En güncel sürümü kullanıyorsunuz.
+updates-unconfigured = Bu derleme için bir güncelleme kaynağı yapılandırılmamış.
+updates-failed = Güncellemeler denetlenemedi. Daha sonra tekrar deneyin.
+updates-available-notice = { $version } sürümü kullanılabilir. Yardım → Güncellemeleri denetle seçeneğini açın.

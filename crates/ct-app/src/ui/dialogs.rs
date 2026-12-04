@@ -1,9 +1,10 @@
 //! Modal questions (unsaved changes, recovery) and transient notices.
 
+use crate::ui::direction::ShowMirrored as _;
 use std::time::Duration;
 
 use ct_i18n::tr;
-use egui::{Align2, Color32, Context, Id, Layout, Modal, RichText};
+use egui::{Align2, Color32, Context, Id, Modal, RichText};
 
 use crate::app::{EditorApp, Pending};
 use crate::theme::{Palette, brand};
@@ -32,13 +33,13 @@ fn unsaved_prompt(ctx: &Context, app: &mut EditorApp) {
     if placing {
         ctx.request_repaint();
     }
-    let modal = Modal::new(Id::new("unsaved_prompt")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("unsaved_prompt")).show_mirrored(ctx, |ui| {
         ui.set_width(420.0);
         ui.heading(tr("dialog-unsaved-title"));
         ui.add_space(6.0);
         ui.label(ct_i18n::tr!("dialog-unsaved-body", name = app.doc.name()));
         ui.add_space(12.0);
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
             let save =
                 egui::Button::new(RichText::new(tr("dialog-save")).color(brand::ACCENT_TEXT))
                     .fill(brand::ACCENT);
@@ -107,7 +108,7 @@ fn recovery_prompt(ctx: &Context, app: &mut EditorApp) {
         }
     }
     let mut recover = None;
-    Modal::new(Id::new("recovery_prompt")).show(ctx, |ui| {
+    Modal::new(Id::new("recovery_prompt")).show_mirrored(ctx, |ui| {
         ui.set_width(440.0);
         ui.heading(tr("recover-title"));
         ui.add_space(6.0);
@@ -118,7 +119,7 @@ fn recovery_prompt(ctx: &Context, app: &mut EditorApp) {
             .unwrap_or_default();
         ui.label(RichText::new(name).small().weak());
         ui.add_space(12.0);
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
             let ok = egui::Button::new(RichText::new(tr("recover-open")).color(brand::ACCENT_TEXT))
                 .fill(brand::ACCENT);
             if ui.add(ok).clicked() {

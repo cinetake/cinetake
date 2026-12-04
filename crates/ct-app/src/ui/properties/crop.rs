@@ -1,5 +1,6 @@
 //! Crop keyframes use one rectangle channel, shared by numeric and canvas edits.
 use crate::app::EditorApp;
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::{accessible_name, icon_button};
 use ct_i18n::tr;
 use ct_model::{Animatable, Clip, ClipId, ClipSource, Time};
@@ -110,7 +111,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, lo
     Grid::new("clip_crop")
         .num_columns(4)
         .spacing([6.0, 6.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             for (index, label) in [
                 "prop-crop-left",
                 "prop-crop-top",

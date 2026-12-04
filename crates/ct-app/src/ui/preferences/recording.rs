@@ -1,3 +1,4 @@
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use crate::{
     preferences::{Devices, camera_display_name},
@@ -13,60 +14,72 @@ pub(super) fn show(ui: &mut Ui, defaults: &mut RecordingDefaults, devices: &Devi
     egui::Grid::new("prefs_recording_grid")
         .num_columns(2)
         .spacing([16.0, 8.0])
-        .show(ui, |ui| {
-            ui.label(tr("prefs-source"));
-            let label = |value| {
-                tr(match value {
-                    RecordingSource::Display => "source-display",
-                    RecordingSource::Window => "source-window",
-                    RecordingSource::Region => "source-region",
-                })
-            };
-            let combo = ComboBox::from_id_salt("prefs_source")
-                .selected_text(label(defaults.source))
-                .show_choices(ui, |ui| {
-                    for source in [
-                        RecordingSource::Display,
-                        RecordingSource::Window,
-                        RecordingSource::Region,
-                    ] {
-                        ui.selectable_value(&mut defaults.source, source, label(source));
-                    }
-                });
-            accessible_name(&combo.response, &tr("prefs-source"));
-            ui.end_row();
-            ui.label(tr("prefs-monitor"));
-            let monitors = &devices.monitors;
-            if let Some(saved) = defaults.monitor.as_deref()
-                && let Some(index) = crate::preferences::resolve_monitor(
-                    saved,
-                    monitors
-                        .iter()
-                        .map(|(id, name)| (id.as_str(), name.as_str())),
-                )
-                && saved != monitors[index].0
-            {
-                defaults.monitor = Some(monitors[index].0.clone());
-            }
-            device(
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
                 ui,
-                "prefs-monitor",
-                &mut defaults.monitor,
-                defaults.source != RecordingSource::Window,
-                monitors.iter().map(|(id, name)| {
-                    (
-                        id,
-                        crate::preferences::monitor_label(
-                            name,
-                            id,
+                |ui| {
+                    ui.label(tr("prefs-source"));
+                },
+                |ui| {
+                    let label = |value| {
+                        tr(match value {
+                            RecordingSource::Display => "source-display",
+                            RecordingSource::Window => "source-window",
+                            RecordingSource::Region => "source-region",
+                        })
+                    };
+                    let combo = ComboBox::from_id_salt("prefs_source")
+                        .selected_text(label(defaults.source))
+                        .show_choices(ui, |ui| {
+                            for source in [
+                                RecordingSource::Display,
+                                RecordingSource::Window,
+                                RecordingSource::Region,
+                            ] {
+                                ui.selectable_value(&mut defaults.source, source, label(source));
+                            }
+                        });
+                    accessible_name(&combo.response, &tr("prefs-source"));
+                },
+            );
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr("prefs-monitor"));
+                },
+                |ui| {
+                    let monitors = &devices.monitors;
+                    if let Some(saved) = defaults.monitor.as_deref()
+                        && let Some(index) = crate::preferences::resolve_monitor(
+                            saved,
                             monitors
                                 .iter()
-                                .any(|(other_id, other_name)| other_id != id && other_name == name),
-                        ),
-                    )
-                }),
+                                .map(|(id, name)| (id.as_str(), name.as_str())),
+                        )
+                        && saved != monitors[index].0
+                    {
+                        defaults.monitor = Some(monitors[index].0.clone());
+                    }
+                    device(
+                        ui,
+                        "prefs-monitor",
+                        &mut defaults.monitor,
+                        defaults.source != RecordingSource::Window,
+                        monitors.iter().map(|(id, name)| {
+                            (
+                                id,
+                                crate::preferences::monitor_label(
+                                    name,
+                                    id,
+                                    monitors.iter().any(|(other_id, other_name)| {
+                                        other_id != id && other_name == name
+                                    }),
+                                ),
+                            )
+                        }),
+                    );
+                },
             );
-            ui.end_row();
             if defaults.source == RecordingSource::Window {
                 ui.label(tr("prefs-window-fresh"));
                 ui.end_row();
@@ -81,29 +94,44 @@ pub(super) fn show(ui: &mut Ui, defaults: &mut RecordingDefaults, devices: &Devi
                 .into_iter()
                 .enumerate()
                 {
-                    ui.label(tr(key));
-                    let response = ui.add(
-                        egui::DragValue::new(&mut defaults.region[index]).range(if index < 2 {
-                            0..=16384
-                        } else {
-                            1..=16384
-                        }),
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr(key));
+                        },
+                        |ui| {
+                            let response = ui.add(
+                                egui::DragValue::new(&mut defaults.region[index])
+                                    .range(if index < 2 { 0..=16384 } else { 1..=16384 }),
+                            );
+                            accessible_name(&response, &tr(key));
+                        },
                     );
-                    accessible_name(&response, &tr(key));
-                    ui.end_row();
                 }
             }
-            ui.label(tr("recorder-fps"));
-            ui.horizontal(|ui| {
-                for fps in RecordingDefaults::FRAME_RATES {
-                    ui.selectable_value(&mut defaults.fps, fps, fps.to_string());
-                }
-            });
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr("recorder-fps"));
+                },
+                |ui| {
+                    ui.horizontal(|ui| {
+                        for fps in RecordingDefaults::FRAME_RATES {
+                            ui.selectable_value(&mut defaults.fps, fps, fps.to_string());
+                        }
+                    });
+                },
+            );
             if defaults.fps == ct_capture::HIGH_OUTPUT_FPS {
-                ui.label("");
-                ui.small(tr("recorder-fps-output-help"));
-                ui.end_row();
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        ui.label("");
+                    },
+                    |ui| {
+                        ui.small(tr("recorder-fps-output-help"));
+                    },
+                );
             }
             ui.checkbox(&mut defaults.microphone, tr("recorder-mic"));
             device(
@@ -130,54 +158,66 @@ pub(super) fn show(ui: &mut Ui, defaults: &mut RecordingDefaults, devices: &Devi
                     .map(|(index, (id, name))| (id, camera_display_name(id, name, index))),
             );
             ui.end_row();
-            ui.label(tr("recorder-webcam-resolution"));
-            let label = |value| match value {
-                CameraSize::Automatic => tr("recorder-webcam-automatic"),
-                CameraSize::DeviceDefault => tr("recorder-webcam-default"),
-                CameraSize::Size { width, height } => format!("{width} × {height}"),
-            };
-            let combo = ComboBox::from_id_salt("prefs_camera_size")
-                .selected_text(label(defaults.camera_size))
-                .show_choices(ui, |ui| {
-                    for size in [
-                        CameraSize::Automatic,
-                        CameraSize::DeviceDefault,
-                        CameraSize::Size {
-                            width: 1280,
-                            height: 720,
-                        },
-                        CameraSize::Size {
-                            width: 1920,
-                            height: 1080,
-                        },
-                    ] {
-                        ui.selectable_value(&mut defaults.camera_size, size, label(size));
-                    }
-                    if ui
-                        .selectable_label(
-                            matches!(defaults.camera_size, CameraSize::Size { .. }),
-                            tr("prefs-custom-size"),
-                        )
-                        .clicked()
-                        && !matches!(defaults.camera_size, CameraSize::Size { .. })
-                    {
-                        defaults.camera_size = CameraSize::Size {
-                            width: 1280,
-                            height: 720,
-                        };
-                    }
-                });
-            accessible_name(&combo.response, &tr("recorder-webcam-resolution"));
-            ui.end_row();
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    ui.label(tr("recorder-webcam-resolution"));
+                },
+                |ui| {
+                    let label = |value| match value {
+                        CameraSize::Automatic => tr("recorder-webcam-automatic"),
+                        CameraSize::DeviceDefault => tr("recorder-webcam-default"),
+                        CameraSize::Size { width, height } => format!("{width} × {height}"),
+                    };
+                    let combo = ComboBox::from_id_salt("prefs_camera_size")
+                        .selected_text(label(defaults.camera_size))
+                        .show_choices(ui, |ui| {
+                            for size in [
+                                CameraSize::Automatic,
+                                CameraSize::DeviceDefault,
+                                CameraSize::Size {
+                                    width: 1280,
+                                    height: 720,
+                                },
+                                CameraSize::Size {
+                                    width: 1920,
+                                    height: 1080,
+                                },
+                            ] {
+                                ui.selectable_value(&mut defaults.camera_size, size, label(size));
+                            }
+                            if ui
+                                .selectable_label(
+                                    matches!(defaults.camera_size, CameraSize::Size { .. }),
+                                    tr("prefs-custom-size"),
+                                )
+                                .clicked()
+                                && !matches!(defaults.camera_size, CameraSize::Size { .. })
+                            {
+                                defaults.camera_size = CameraSize::Size {
+                                    width: 1280,
+                                    height: 720,
+                                };
+                            }
+                        });
+                    accessible_name(&combo.response, &tr("recorder-webcam-resolution"));
+                },
+            );
             if let CameraSize::Size { width, height } = &mut defaults.camera_size {
                 for (key, value) in [
                     ("prefs-camera-width", width),
                     ("prefs-camera-height", height),
                 ] {
-                    ui.label(tr(key));
-                    let response = ui.add(egui::DragValue::new(value).range(1..=16384));
-                    accessible_name(&response, &tr(key));
-                    ui.end_row();
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr(key));
+                        },
+                        |ui| {
+                            let response = ui.add(egui::DragValue::new(value).range(1..=16384));
+                            accessible_name(&response, &tr(key));
+                        },
+                    );
                 }
             }
         });

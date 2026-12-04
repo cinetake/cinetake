@@ -1,6 +1,7 @@
 //! Explicit UI navigation consent, separate from persisted reviewed corrections.
 use super::*;
 use crate::scoped_editor::EditorOwner;
+use crate::ui::direction::ShowMirrored as _;
 use ct_model::ClipId;
 use egui::{Id, Modal, PointerButton};
 
@@ -200,7 +201,7 @@ pub(super) fn show(app: &mut EditorApp, ctx: &Context) {
     };
     let mut keep = false;
     let mut discard_request = None;
-    let modal = Modal::new(Id::new("transcript-dirty-draft-switch")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("transcript-dirty-draft-switch")).show_mirrored(ctx, |ui| {
         ui.set_max_width(460.0);
         ui.heading(ct_i18n::tr("transcript-draft-switch-title"));
         ui.label(ct_i18n::tr("transcript-draft-switch-note"));

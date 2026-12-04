@@ -1,9 +1,10 @@
 //! "Go to time": moves the playhead to a typed timecode.
 
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 use ct_model::Time;
 use egui::text::{CCursor, CCursorRange};
-use egui::{Context, Id, Key, Layout, Modal, TextEdit};
+use egui::{Context, Id, Key, Modal, TextEdit};
 
 use crate::app::EditorApp;
 
@@ -58,7 +59,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
     };
     let mut confirmed = false;
     let mut cancelled = false;
-    let modal = Modal::new(Id::new("goto_time")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("goto_time")).show_mirrored(ctx, |ui| {
         ui.set_width(320.0);
         ui.heading(tr("goto-time-title"));
         ui.label(tr("goto-time-hint"));
@@ -86,7 +87,7 @@ pub fn show(ctx: &Context, app: &mut EditorApp) {
             ui.colored_label(ui.visuals().error_fg_color, tr("goto-time-invalid"));
         }
         ui.add_space(6.0);
-        ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::ui::direction::trailing(ui), |ui| {
             if ui.button(tr("dialog-cancel")).clicked() {
                 cancelled = true;
             }

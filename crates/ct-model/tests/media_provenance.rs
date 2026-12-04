@@ -96,7 +96,8 @@ fn a_project_with_provenance_is_saved_as_format_50_and_reads_back_unchanged() {
     let stated = project(Some(synthetic()));
     assert!(stated.uses_media_provenance());
     assert_eq!(stated.required_version(), 50);
-    assert_eq!(PROJECT_VERSION, 50);
+    // Later formats (51: content motion blur, 52: background removal) can still hold it.
+    const { assert!(PROJECT_VERSION >= 50) };
     let json = stated.to_json(None).unwrap();
     assert_eq!(version_of(&json), 50);
     // The statement is written with the member names of the package, as it came.
@@ -168,10 +169,11 @@ fn an_older_format_cannot_hold_provenance_and_a_newer_file_is_refused() {
         matches!(&refused, ProjectError::Invalid(why) if why.contains("format 50")),
         "{refused}"
     );
-    let newer = json.replacen("\"version\": 50", "\"version\": 51", 1);
+    let future = PROJECT_VERSION + 1;
+    let newer = json.replacen("\"version\": 50", &format!("\"version\": {future}"), 1);
     assert!(matches!(
         Project::from_json(&newer, None),
-        Err(ProjectError::TooNew(51))
+        Err(ProjectError::TooNew(version)) if version == future
     ));
     // A segment without a length is no statement a project file may hold.
     let empty = json.replacen(

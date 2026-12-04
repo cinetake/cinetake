@@ -25,6 +25,7 @@ pub mod composition_view;
 pub mod cursor_edit;
 pub mod cursor_effects;
 pub mod dialogs;
+pub mod direction;
 pub mod export_dialog;
 pub mod fullscreen_preview;
 pub mod goto_time;

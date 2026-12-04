@@ -11,11 +11,15 @@ use crate::timeline::Timeline;
 
 /// Current project file schema version. Files are written with the oldest version
 /// that holds everything they use (see [`Project::required_version`]).
-pub const PROJECT_VERSION: u32 = MEDIA_PROVENANCE_VERSION;
+pub const PROJECT_VERSION: u32 = BACKGROUND_REMOVAL_VERSION;
 const MEDIA_PROVENANCE_VERSION: u32 = 50;
+const CONTENT_MOTION_BLUR_VERSION: u32 = 51;
+const BACKGROUND_REMOVAL_VERSION: u32 = 52;
 
 #[cfg(test)]
 mod audio_format_tests;
+#[cfg(test)]
+mod background_removal_format_tests;
 mod clipboard;
 mod media_ids;
 #[cfg(test)]
@@ -232,7 +236,8 @@ impl Project {
         Ok(())
     }
 
-    /// The oldest file version that can hold this project: 49 for quiz question
+    /// The oldest file version that can hold this project: 52 for background
+    /// removal; 51 for content-inclusive motion blur; 50 for media provenance; 49 for quiz question
     /// types (multiple answers, true/false) or question weights;
     /// 48 for radial or line spectrum styles;
     /// 47 for caption entrance motion (Pop, Grow, Bounce, Rise);
@@ -285,9 +290,22 @@ impl Project {
     /// motion paths, corner pins, mattes or sketches; 2 for speed, pitch or freeze
     /// regions; otherwise 1. Unused new fields never upgrade an older project.
     pub fn required_version(&self) -> u32 {
+        // An older editor would drop the effect when saving and export the clip with
+        // its background.
+        if self
+            .timeline
+            .clips_recursive()
+            .iter()
+            .any(|clip| clip.effects.background_removal.is_some())
+        {
+            return BACKGROUND_REMOVAL_VERSION;
+        }
         // An editor that does not know the statement must refuse the file: opening
         // and saving it would drop the statement, and with it the marking of what
         // is exported from the project.
+        if self.uses_content_motion_blur() {
+            return CONTENT_MOTION_BLUR_VERSION;
+        }
         if self.uses_media_provenance() {
             return MEDIA_PROVENANCE_VERSION;
         }
@@ -532,6 +550,15 @@ impl Project {
         self.media.iter().any(|item| item.provenance.is_some())
     }
 
+    /// Whether a clip's motion blur re-evaluates its complete animated picture.
+    pub fn uses_content_motion_blur(&self) -> bool {
+        self.timeline.clips_recursive().iter().any(|clip| {
+            clip.effects
+                .motion_blur
+                .is_some_and(|blur| blur.include_content)
+        })
+    }
+
     fn uses_camera_motion_blur(&self) -> bool {
         self.timeline.clips_recursive().iter().any(|clip| {
             clip.effects
@@ -628,6 +655,11 @@ impl Project {
         }
         let mut project: Project = serde_json::from_value(value)?;
         project.settings.validate()?;
+        if version < CONTENT_MOTION_BLUR_VERSION && project.uses_content_motion_blur() {
+            return Err(ProjectError::Invalid(
+                "content-inclusive motion blur requires format 51".into(),
+            ));
+        }
         if version < MEDIA_PROVENANCE_VERSION && project.uses_media_provenance() {
             return Err(ProjectError::Invalid(
                 "media provenance requires format 50".into(),

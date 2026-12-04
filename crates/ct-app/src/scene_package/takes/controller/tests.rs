@@ -146,6 +146,66 @@ fn cancelled_owned_job_retires_before_restart_and_never_adopts_old_ui_result() {
 }
 
 #[test]
+fn declarations_use_the_shared_rules_and_refused_ones_package_neutral_defaults() {
+    use jobs::DeclarationProblem::{DeclarerMissing, Invalid};
+    let (app, _) = fixture();
+    let defaults = app.takes.form.clone();
+    assert_eq!(jobs::check_declarations(&defaults), Ok(()));
+    assert_eq!(jobs::packaging_form(&defaults), defaults);
+
+    let mut form = defaults.clone();
+    form.destination = Some("owned-output.scenepkg".into());
+    form.provenance = panel::Provenance::DeclaredNonSynthetic;
+    assert_eq!(jobs::check_declarations(&form), Err(DeclarerMissing));
+    form.declarer = " \t".into();
+    assert_eq!(jobs::check_declarations(&form), Err(DeclarerMissing));
+    form.declarer = "Generated tester".into();
+    assert_eq!(jobs::check_declarations(&form), Ok(()));
+    assert_eq!(
+        jobs::packaging_form(&form),
+        form,
+        "valid declarations are packaged as given"
+    );
+
+    form.provenance = panel::Provenance::Synthetic;
+    form.synthetic_reason = "Screen AI".into();
+    assert_eq!(
+        jobs::check_declarations(&form),
+        Err(Invalid),
+        "reason codes are slugs"
+    );
+    form.synthetic_reason = "screen-ai".into();
+    assert_eq!(jobs::check_declarations(&form), Ok(()));
+
+    let mut rights = defaults.clone();
+    rights.license.clear();
+    assert_eq!(jobs::check_declarations(&rights), Err(Invalid));
+    rights.license = "undeclared".into();
+    rights.attach_license = true;
+    assert_eq!(
+        jobs::check_declarations(&rights),
+        Err(Invalid),
+        "empty attachment"
+    );
+    rights.license_text = "Generated license text".into();
+    assert_eq!(jobs::check_declarations(&rights), Ok(()));
+    rights.language = "not a language tag".into();
+    assert_eq!(jobs::check_declarations(&rights), Err(Invalid));
+
+    form.declarer.clear();
+    let neutral = jobs::packaging_form(&form);
+    assert_eq!(jobs::check_declarations(&neutral), Ok(()));
+    assert_eq!(neutral.provenance, panel::Provenance::Unknown);
+    assert!(neutral.declarer.is_empty() && neutral.synthetic_reason.is_empty());
+    assert_eq!(neutral.destination, form.destination);
+    assert_eq!(
+        form.provenance,
+        panel::Provenance::Synthetic,
+        "the user's form is untouched"
+    );
+}
+
+#[test]
 fn take_review_stamp_has_sticky_selection_and_strong_editor_ownership() {
     let (mut app, _) = fixture();
     let stamp = Stamp::capture(&app);

@@ -13,7 +13,9 @@ pub fn show_window(app: &mut EditorApp, ctx: &Context) {
         .open(&mut open)
         .default_width(480.0)
         .vscroll(true)
-        .show(ctx, |ui| contents(ui, app));
+        .show(ctx, |ui| {
+            crate::ui::direction::content(ui, |ui| contents(ui, app))
+        });
     if !open {
         cancel(app);
         app.alignment_review.open = false;

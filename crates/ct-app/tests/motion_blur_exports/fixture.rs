@@ -20,6 +20,7 @@ pub fn moving_clip(source: ClipSource) -> Clip {
     clip.effects.motion_blur = Some(MotionBlur {
         exposure: ms(900),
         include_camera: false,
+        include_content: false,
     });
     clip
 }
@@ -81,6 +82,33 @@ pub fn nested_group_project() -> Project {
     wrapper.speed = Speed::from_factor(2.0);
     let mut project = base();
     project.timeline.insert_clip(0, wrapper).unwrap();
+    project.timeline.validate().unwrap();
+    project
+}
+
+/// A static full-canvas group whose child moves exactly like [`moving_clip`] in the
+/// root clock. Only content-inclusive blur on the group observes that motion.
+pub fn content_group_project(include_content: bool) -> Project {
+    let mut child = moving_clip(ClipSource::Color([252, 0, 0, 255]));
+    child.effects.motion_blur = None;
+    let mut inner = Timeline::with_tracks(1);
+    inner.insert_clip(0, child).unwrap();
+    let mut group = Group::new(inner);
+    group.canvas = Some(SIZE);
+    let mut clip = Clip::new(
+        Time::ZERO,
+        ms(3000),
+        ClipSource::Group(Box::new(group)),
+        Time::ZERO,
+        Some(ms(3000)),
+    );
+    clip.effects.motion_blur = Some(MotionBlur {
+        exposure: ms(900),
+        include_camera: false,
+        include_content,
+    });
+    let mut project = base();
+    project.timeline.insert_clip(0, clip).unwrap();
     project.timeline.validate().unwrap();
     project
 }

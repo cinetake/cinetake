@@ -80,6 +80,7 @@ fn exposure(source: Scene, transforms: [Projective2; 9], size: [u32; 2]) -> Laye
     Layer::new(
         LayerContent::Exposure(Box::new(Exposure {
             source: Box::new(source),
+            samples: Vec::new(),
             transforms: transforms.map(Into::into),
             size,
             max_dimension: 4096,

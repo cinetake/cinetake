@@ -7,6 +7,7 @@
 
 pub mod commands;
 
+use crate::ui::direction::GridExt as _;
 use std::ops::RangeInclusive;
 
 use ct_i18n::tr;
@@ -534,46 +535,52 @@ fn speed_controls(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pal
         .num_columns(2)
         .spacing([8.0, 6.0])
         .min_col_width(label_width)
-        .show(ui, |ui| {
-            weak(ui, tr("prop-speed"), palette);
-            ui.horizontal(|ui| {
-                let mut slider = clip.speed.factor();
-                let response = ui.add(
-                    Slider::new(&mut slider, 0.1..=10.0)
-                        .logarithmic(true)
-                        .show_value(false),
-                );
-                accessible_name(&response, &tr("prop-speed"));
-                if response.changed() {
-                    // The slider moves in hundredths, so its label is exact.
-                    let chosen = Speed::from_factor((slider * 100.0).round() / 100.0);
-                    live_speed(app, response.id, id, chosen);
-                    refresh(app, id, &mut clip);
-                }
-                // Typed speeds: "2", "2x", "200%", "0,5".
-                let speed = clip.speed;
-                let mut typed = speed.factor();
-                let field = ui.add(
-                    DragValue::new(&mut typed)
-                        .range(0.1..=10.0)
-                        .clamp_existing_to_range(false)
-                        .speed(0.01)
-                        .custom_formatter(|v, _| Speed::from_factor(v).label())
-                        .custom_parser(|text| Speed::parse(text).map(Speed::factor)),
-                );
-                accessible_name(&field, &tr("prop-speed"));
-                if app.state.speed.focus_speed {
-                    field.request_focus();
-                    app.state.speed.focus_speed = false;
-                }
-                let reparsed = Speed::parse(&speed.label()).map(Speed::factor);
-                let chosen = Speed::from_factor(typed);
-                if is_users_change(&field, typed, reparsed) && chosen != speed {
-                    live_speed(app, field.id, id, chosen);
-                    refresh(app, id, &mut clip);
-                }
-            });
-            ui.end_row();
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
+                ui,
+                |ui| {
+                    weak(ui, tr("prop-speed"), palette);
+                },
+                |ui| {
+                    ui.horizontal(|ui| {
+                        let mut slider = clip.speed.factor();
+                        let response = ui.add(
+                            Slider::new(&mut slider, 0.1..=10.0)
+                                .logarithmic(true)
+                                .show_value(false),
+                        );
+                        accessible_name(&response, &tr("prop-speed"));
+                        if response.changed() {
+                            // The slider moves in hundredths, so its label is exact.
+                            let chosen = Speed::from_factor((slider * 100.0).round() / 100.0);
+                            live_speed(app, response.id, id, chosen);
+                            refresh(app, id, &mut clip);
+                        }
+                        // Typed speeds: "2", "2x", "200%", "0,5".
+                        let speed = clip.speed;
+                        let mut typed = speed.factor();
+                        let field = ui.add(
+                            DragValue::new(&mut typed)
+                                .range(0.1..=10.0)
+                                .clamp_existing_to_range(false)
+                                .speed(0.01)
+                                .custom_formatter(|v, _| Speed::from_factor(v).label())
+                                .custom_parser(|text| Speed::parse(text).map(Speed::factor)),
+                        );
+                        accessible_name(&field, &tr("prop-speed"));
+                        if app.state.speed.focus_speed {
+                            field.request_focus();
+                            app.state.speed.focus_speed = false;
+                        }
+                        let reparsed = Speed::parse(&speed.label()).map(Speed::factor);
+                        let chosen = Speed::from_factor(typed);
+                        if is_users_change(&field, typed, reparsed) && chosen != speed {
+                            live_speed(app, field.id, id, chosen);
+                            refresh(app, id, &mut clip);
+                        }
+                    });
+                },
+            );
         });
     ui.add_space(2.0);
     ui.horizontal_wrapped(|ui| {
@@ -606,29 +613,35 @@ fn speed_controls(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pal
         .num_columns(2)
         .spacing([8.0, 6.0])
         .min_col_width(label_width)
-        .show(ui, |ui| {
-            weak(ui, tr("speed-fit"), palette);
-            // From 10× to 0.1× of the media range.
-            let span = clip.source_span.as_seconds();
-            let shortest = (span / 10.0).max(0.001);
-            let (response, length) = length_field(
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
                 ui,
-                egui::Id::new(("speed_fit", id)),
-                clip.duration,
-                shortest..=(span * 10.0).max(shortest),
-                rate,
+                |ui| {
+                    weak(ui, tr("speed-fit"), palette);
+                },
+                |ui| {
+                    // From 10× to 0.1× of the media range.
+                    let span = clip.source_span.as_seconds();
+                    let shortest = (span / 10.0).max(0.001);
+                    let (response, length) = length_field(
+                        ui,
+                        egui::Id::new(("speed_fit", id)),
+                        clip.duration,
+                        shortest..=(span * 10.0).max(shortest),
+                        rate,
+                    );
+                    let response = response.on_hover_text(tr("speed-fit-hint"));
+                    accessible_name(&response, &tr("speed-fit"));
+                    if let Some(length) = length {
+                        let end = clip.start + length;
+                        app.edit_project_live_from_start(response.id, "Change speed", |p| {
+                            let group = with_partners(&p.timeline, &[id]);
+                            p.timeline.retime_edge(&group, Edge::End, end).map(|_| ())
+                        });
+                        refresh(app, id, &mut clip);
+                    }
+                },
             );
-            let response = response.on_hover_text(tr("speed-fit-hint"));
-            accessible_name(&response, &tr("speed-fit"));
-            if let Some(length) = length {
-                let end = clip.start + length;
-                app.edit_project_live_from_start(response.id, "Change speed", |p| {
-                    let group = with_partners(&p.timeline, &[id]);
-                    p.timeline.retime_edge(&group, Edge::End, end).map(|_| ())
-                });
-                refresh(app, id, &mut clip);
-            }
-            ui.end_row();
         });
     if !partners.is_empty() {
         ui.label(
@@ -685,26 +698,32 @@ fn freeze_controls(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pa
     Grid::new(("clip_freeze", id))
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
-            weak(ui, tr("prop-duration"), palette);
-            // From a frame to an hour (or as long as the still is held already).
-            let longest = clip.duration.as_seconds().max(3600.0);
-            let (response, length) = length_field(
+        .show_in_direction(ui, |ui| {
+            crate::ui::direction::cells(
                 ui,
-                egui::Id::new(("freeze_length", id)),
-                clip.duration,
-                rate.frame_duration().as_seconds()..=longest,
-                rate,
+                |ui| {
+                    weak(ui, tr("prop-duration"), palette);
+                },
+                |ui| {
+                    // From a frame to an hour (or as long as the still is held already).
+                    let longest = clip.duration.as_seconds().max(3600.0);
+                    let (response, length) = length_field(
+                        ui,
+                        egui::Id::new(("freeze_length", id)),
+                        clip.duration,
+                        rate.frame_duration().as_seconds()..=longest,
+                        rate,
+                    );
+                    accessible_name(&response, &tr("prop-duration"));
+                    if let Some(length) = length {
+                        app.state.speed.freeze_length = length;
+                        app.edit_project_live_from_start(response.id, "Freeze length", |p| {
+                            p.timeline.set_still_length(id, length)
+                        });
+                        refresh(app, id, &mut clip);
+                    }
+                },
             );
-            accessible_name(&response, &tr("prop-duration"));
-            if let Some(length) = length {
-                app.state.speed.freeze_length = length;
-                app.edit_project_live_from_start(response.id, "Freeze length", |p| {
-                    p.timeline.set_still_length(id, length)
-                });
-                refresh(app, id, &mut clip);
-            }
-            ui.end_row();
 
             ui.label("");
             ui.horizontal(|ui| {

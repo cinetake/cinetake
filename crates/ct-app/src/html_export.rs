@@ -13,6 +13,7 @@ mod captions;
 mod document;
 mod publish;
 mod scorm;
+pub(crate) mod scorm_controls;
 mod training;
 pub use publish::export_new_file;
 pub(crate) use publish::export_with_renderer;
@@ -36,6 +37,8 @@ pub struct HtmlJob {
     destination: PathBuf,
     title: String,
     language: Language,
+    /// Approved SCORM control files; `None` for HTML and while the slot is empty.
+    scorm_controls: Option<std::sync::Arc<scorm_controls::Controls>>,
 }
 
 impl HtmlJob {
@@ -142,11 +145,12 @@ pub fn build_job(
         destination,
         title: title.to_owned(),
         language,
+        scorm_controls: None,
     })
 }
 
 /// The SCORM delivery shares the renderer and publication transaction with HTML.
-/// Control schemas are not bundled by this development interoperability profile.
+/// Control schemas are bundled only once approved files fill `scorm_controls`.
 pub fn build_scorm12_job(
     project: &Project,
     options: &ExportOptions,
@@ -157,6 +161,7 @@ pub fn build_scorm12_job(
     scorm::validate_title(title)?;
     let mut job = build_job(project, options, destination, title, language)?;
     job.profile = PackageProfile::Scorm12;
+    job.scorm_controls = scorm_controls::installed();
     Ok(job)
 }
 

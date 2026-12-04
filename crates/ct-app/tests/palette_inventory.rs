@@ -22,7 +22,11 @@ fn family(expected: &mut BTreeSet<String>, prefix: &str, suffixes: &str) {
 fn expected_editor_ids() -> BTreeSet<String> {
     let mut ids = BTreeSet::new();
     #[cfg(windows)]
-    family(&mut ids, "action.", "project-import-title");
+    family(
+        &mut ids,
+        "action.",
+        "project-import-title action-check-for-updates",
+    );
     // File/Edit/View/Clip/Export/Help menus, toolbar transport and shortcuts.
     family(
         &mut ids,
@@ -44,7 +48,7 @@ fn expected_editor_ids() -> BTreeSet<String> {
         action-speed-up action-slow-down action-normal-speed action-about action-quit
         action-prev-edit-point action-next-edit-point action-prev-marker action-next-marker
         action-goto-time action-mark-in action-mark-out action-loop-playback timeline-snapping
-        action-nudge-left action-nudge-right",
+        action-nudge-left action-nudge-right action-background-model",
     );
     family(
         &mut ids,
@@ -54,7 +58,7 @@ fn expected_editor_ids() -> BTreeSet<String> {
     family(
         &mut ids,
         "language.",
-        "system en de ru es fr pt-BR it pl uk tr nl zh-CN ja ko",
+        "system en de ru es fr pt-BR it pl uk tr nl zh-CN ja ko ar he fa hi",
     );
     family(&mut ids, "selection.", "clear");
     family(&mut ids, "layout.timed.", "open");
@@ -136,11 +140,13 @@ fn expected_editor_ids() -> BTreeSet<String> {
         family(
             &mut ids,
             &format!("visual.{operation}.visual-fx-"),
-            "chroma-key color lut mask freeze corners border shadow glow device-frame motion-blur",
+            "chroma-key background-removal color lut mask freeze corners border shadow glow device-frame motion-blur",
         );
     }
     family(&mut ids, "visual.look.", "0 1 2 3 4 5");
     family(&mut ids, "visual.motion-blur.camera.", "include exclude");
+    family(&mut ids, "visual.motion-blur.content.", "include exclude");
+    family(&mut ids, "visual.background-removal.", "cancel retry");
     family(
         &mut ids,
         "visual.",

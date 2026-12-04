@@ -121,18 +121,23 @@ pub fn build(
     }
 }
 
+/// Runs `prepared`. A file export uses `background_masks` for clips that remove
+/// their background; HTML5 packages have none, so such a clip refuses them.
 pub fn run(
     project: &Project,
     prepared: &PreparedExport,
+    background_masks: &ct_engine::background_masks::BackgroundMasks,
     cancel: &AtomicBool,
     mut progress: impl FnMut(Progress),
 ) -> Result<(), String> {
     match prepared {
-        PreparedExport::File(job) => {
-            crate::export_presets::export_new_file(project, job, cancel, |value| {
-                progress(Progress::Rendering(value));
-            })
-        }
+        PreparedExport::File(job) => crate::export_presets::export_new_file_with_masks(
+            project,
+            job,
+            background_masks,
+            cancel,
+            |value| progress(Progress::Rendering(value)),
+        ),
         PreparedExport::Html5(job) => html_export::export_new_file(project, job, cancel, progress)
             .map_err(|error| error.localized()),
     }

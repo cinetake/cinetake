@@ -200,6 +200,76 @@ fn publish_count(h: &mut H, path: PathBuf, expected_takes: usize) -> Vec<u8> {
     );
     fs::read(path).unwrap()
 }
+/// The review's own package check. The session panel behind the review has a
+/// disabled button of the same name.
+fn click_review(h: &mut H) {
+    h.run_steps(3);
+    let label = ct_i18n::tr("take-session-review");
+    h.get_all_by_role_and_label(Role::Button, &label)
+        .find(|n| !n.accesskit_node().is_disabled())
+        .expect("one enabled package check in the review")
+        .click();
+    h.run_steps(2);
+}
+/// The declarations path of the actual review while the take workspace is open,
+/// as INT-01 met it: a refused declaration neither fails preparation nor locks the
+/// review, and corrected declarations are packaged again in place.
+fn publish_declared(h: &mut H, path: PathBuf) -> Vec<u8> {
+    am(h).takes.form.destination = Some(path.clone());
+    am(h).takes.form.provenance = panel::Provenance::DeclaredNonSynthetic;
+    am(h).takes.form.declarer.clear();
+    click(h, "take-session-prepare");
+    until(h, |h| !a(h).takes.is_busy());
+    assert!(
+        a(h).takes.workspace.is_some(),
+        "the take workspace stays open"
+    );
+    assert!(
+        a(h).takes.ready.is_some() && a(h).takes.reviewing,
+        "{:?}",
+        a(h).takes.status
+    );
+    assert!(
+        a(h).takes.dirty_declarations,
+        "the user's own entries are not packaged yet"
+    );
+    am(h).takes.form.reviewed = true;
+    h.run_steps(3);
+    let confirm = ct_i18n::tr("take-session-confirm");
+    assert!(
+        h.get_by_role_and_label(Role::Button, &confirm)
+            .accesskit_node()
+            .is_disabled()
+    );
+    let missing = ct_i18n::tr("take-session-declarer-required");
+    h.get_by_label(&missing);
+    click_review(h);
+    assert!(!a(h).takes.is_busy(), "refused declarations start no job");
+    assert_eq!(a(h).takes.status.as_deref(), Some(missing.as_str()));
+    assert!(a(h).takes.ready.is_some() && a(h).takes.reviewing);
+    am(h).takes.form.declarer = "Generated tester".into();
+    // As the panel marks any edited declaration field.
+    am(h).takes.dirty_declarations = true;
+    click_review(h);
+    until(h, |h| !a(h).takes.is_busy());
+    assert!(
+        a(h).takes.ready.is_some() && a(h).takes.reviewing,
+        "{:?}",
+        a(h).takes.status
+    );
+    assert!(!a(h).takes.dirty_declarations, "{:?}", a(h).takes.status);
+    am(h).takes.form.reviewed = true;
+    click(h, "take-session-confirm");
+    until(h, |h| !a(h).takes.is_busy());
+    assert!(path.is_file(), "{:?}", a(h).takes.status);
+    let bytes = fs::read(path).unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(
+        text.contains("\"declaredNonSynthetic\"") && text.contains("Generated tester"),
+        "the corrected declaration is the one published"
+    );
+    bytes
+}
 #[test]
 #[ignore = "explicit generated managed recorder, GPU/codec and actual take UI; no devices"]
 fn actual_guided_recording_checkpoint_edit_review_publish_and_a_b_a_reuse() {
@@ -321,7 +391,7 @@ fn actual_guided_recording_checkpoint_edit_review_publish_and_a_b_a_reuse() {
             Ok(())
         })
         .unwrap();
-    publish(&mut h, root.join("takes-v2.scenepkg"));
+    publish_declared(&mut h, root.join("takes-v2.scenepkg"));
     let versions = &a(&h).takes.session.as_ref().unwrap().snapshot().takes[0].versions;
     assert_eq!(versions.len(), 2);
     assert_eq!(versions[1].version, 2);

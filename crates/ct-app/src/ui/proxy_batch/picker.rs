@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::direction::ShowMirrored as _;
 use std::path::{Path, PathBuf};
 
 struct Row<'a> {
@@ -124,7 +125,7 @@ fn list(ui: &mut Ui, app: &mut EditorApp, draft: &mut Draft) {
                 ui.scope_builder(egui::UiBuilder::new().id(identity), |ui| {
                     let response = ui.allocate_ui_with_layout(
                         egui::vec2(ui.available_width(), row_height),
-                        egui::Layout::left_to_right(egui::Align::Center),
+                        crate::ui::direction::leading(ui),
                         |ui| {
                             let mut on = row.selected;
                             let checkbox = super::super::widgets::row_checkbox(ui, &mut on, &label);
@@ -133,13 +134,13 @@ fn list(ui: &mut Ui, app: &mut EditorApp, draft: &mut Draft) {
                             }
                             ui.allocate_ui_with_layout(
                                 egui::vec2(ui.available_width(), row_height),
-                                egui::Layout::right_to_left(egui::Align::Center),
+                                crate::ui::direction::trailing(ui),
                                 |ui| {
                                     // Keep an untruncated identity outside the shrinking text column.
                                     if duplicate_name {
                                         ui.label(format!("#{}", row.id.0));
                                     }
-                                    ui.vertical(|ui| {
+                                    crate::ui::direction::vertical(ui, |ui| {
                                         let text = row.name.lines().next().unwrap_or_default();
                                         let name = if row.stale {
                                             format!("{text} · {}", tr("proxy-batch-source-changed"))
@@ -208,8 +209,8 @@ pub(super) fn show(ctx: &Context, app: &mut EditorApp) {
     };
     let mut accept = false;
     let mut cancel = false;
-    let modal =
-        egui::Modal::new(egui::Id::new(("proxy_batch_picker", draft.document))).show(ctx, |ui| {
+    let modal = egui::Modal::new(egui::Id::new(("proxy_batch_picker", draft.document)))
+        .show_mirrored(ctx, |ui| {
             ui.set_width((ctx.content_rect().width() - 48.0).clamp(240.0, 620.0));
             ui.heading(tr("proxy-batch-title"));
             ui.label(tr("proxy-batch-alias-hint"));

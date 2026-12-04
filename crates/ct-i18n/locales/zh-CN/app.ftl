@@ -2109,6 +2109,8 @@ scene-package-unknown = 来源未知
 scene-package-nonsynthetic = 我声明此录制不属于合成内容
 scene-package-synthetic = 我声明此录制包含合成内容
 scene-package-declarer = 声明用户的姓名
+scene-package-confirmer = 确认 AI 信息的人员姓名
+scene-package-confirmer-required = 该包会注明录制内容中由 AI 生成的部分以及确认人。请输入你的姓名以创建该包。
 scene-package-reason = 合成原因代码（小写英文字母和连字符）
 scene-package-deepfake = 深度伪造披露决定
 scene-package-genai = YouTube 生成式 AI 披露决定
@@ -2224,6 +2226,8 @@ take-session-reviewed = 我已检查每个待输出录制条次、分配关系�
 take-session-rights-note = 这些声明适用于包含的每个已渲染录制条次。以独立文件形式再分发的许可，与编辑、渲染或发布其源素材的许可不同。
 take-session-redistributable = 我允许将包含的已渲染录制条次作为独立文件再分发
 take-session-license-limit = 附加的 UTF8 许可证不得超过 1 MiB。
+take-session-declarer-required = 声明来源需要填写声明用户的姓名。
+take-session-declarations-invalid = 请检查权利和来源：许可证和权利依据不能为空，原因代码只能使用小写英文字母、数字和连字符，附加的许可证不能为空。
 take-session-provenance = 输出内容的来源声明
 take-session-unmarked-only = 以下声明仅适用于渲染文件中没有标记的拍摄片段。
 take-session-provenance-note = 默认来源为未知。名称、录制方法和文件哈希都不能证明来源。应用不会认证您作出的明确声明。
@@ -2488,6 +2492,9 @@ fx-motion-camera-transition-unavailable = 此移动摄像机画面/3D 转场无�
 fx-motion-exclude-camera = 不包含合成摄像机
 
 fx-motion-camera-blur-note = 仅当剪辑在各采样时刻的位置、缩放和旋转保持不变时，模糊转场才支持摄像机模糊。
+fx-motion-include-content = 包含动画内容
+fx-motion-exclude-content = 排除动画内容
+fx-motion-content-scope = 在每个曝光采样处重新绘制整个剪辑：不透明度、裁剪、边角定位、简单转场、光标、文字和 Lottie 动画以及组内运动。视频帧保持播放头处的画面，因此视频内部的运动不变。渲染时间最多可能增加到九倍。
 
 # Explicit offline HTML automation grant.
 automation-grant-html = 选择 HTML 目标位置…
@@ -2638,3 +2645,14 @@ project-import-issue-io-011 = 无法使用该目标位置：它已存在，或�
 project-import-issue-io-012 = 无法创建项目文件夹。
 project-import-issue-limit = 该包超出了此导入的限制。
 project-import-issue-cancelled = 已取消。
+
+# Windows application updates
+action-check-for-updates = 检查更新
+prefs-auto-check-updates = 启动时自动检查更新
+updates-checking = 正在检查更新…
+updates-available = 版本 { $version } 已发布。
+updates-open-release = 打开下载页面
+updates-current = 当前已是最新版本。
+updates-unconfigured = 此版本未配置更新源。
+updates-failed = 无法检查更新，请稍后重试。
+updates-available-notice = 版本 { $version } 已发布。请打开帮助 → 检查更新。

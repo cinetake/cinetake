@@ -1,8 +1,14 @@
 //! A single SCO package; its optional LMS adapter does not change the project.
-use super::*;
+use super::{scorm_controls::Controls, *};
 use ct_i18n::Translator;
 use sha2::{Digest, Sha256};
-use std::{fs::File, io::Read, ops::Range, path::Path, sync::atomic::AtomicBool};
+use std::{
+    fs::File,
+    io::Read,
+    ops::Range,
+    path::Path,
+    sync::{Arc, atomic::AtomicBool},
+};
 
 pub(super) const MAX_ZIP_BYTES: u64 = u32::MAX as u64 - 1;
 pub(super) const PLACEHOLDER: &str =
@@ -15,29 +21,13 @@ pub(super) const ASSETS: [(&str, &str); 6] = [
     ("scorm12.js", include_str!("scorm12.js")),
     ("scorm-bootstrap.js", include_str!("scorm-bootstrap.js")),
 ];
-/// The SCORM 1.2 control documents, shipped byte for byte as obtained (IMS Global
-/// Learning Consortium and ADL; see NOTICE). They sit at the package root, where the
-/// manifest's schema locations point, and are not resource files of the SCO.
-pub(super) const SCHEMAS: [(&str, &str); 4] = [
-    (
-        "imscp_rootv1p1p2.xsd",
-        include_str!("scorm12_schemas/imscp_rootv1p1p2.xsd"),
-    ),
-    (
-        "imsmd_rootv1p2p1.xsd",
-        include_str!("scorm12_schemas/imsmd_rootv1p2p1.xsd"),
-    ),
-    (
-        "adlcp_rootv1p2.xsd",
-        include_str!("scorm12_schemas/adlcp_rootv1p2.xsd"),
-    ),
-    ("ims_xml.xsd", include_str!("scorm12_schemas/ims_xml.xsd")),
-];
 
 pub(super) struct Document {
     pub manifest: String,
     pub fingerprint: Range<usize>,
     pub video_sha256: Option<[u8; 32]>,
+    /// Root control files written after the manifest, when installed.
+    pub controls: Option<Arc<Controls>>,
 }
 
 pub(super) fn validate_title(title: &str) -> Result<()> {
@@ -107,18 +97,34 @@ pub(super) fn append(html: &mut String, job: &HtmlJob, tr: &Translator) -> Resul
     }
     append(html, "</div></section>")?;
     Ok(Document {
-        manifest: manifest(&job.title)?,
+        manifest: manifest(&job.title, job.scorm_controls.is_some())?,
         fingerprint,
         video_sha256: None,
+        controls: job.scorm_controls.clone(),
     })
 }
 
-fn manifest(title: &str) -> Result<String> {
+/// `with_controls` declares the two root schemas as local package members. The
+/// declaration is written only when the files themselves are packaged.
+fn manifest(title: &str, with_controls: bool) -> Result<String> {
     use document::{append, escape};
+    use scorm_controls::{ADL_NAME, ADL_NAMESPACE, CP_NAME, CP_NAMESPACE};
     let mut out = String::new();
     append(
         &mut out,
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest identifier=\"CT_MANIFEST\" version=\"1\" xmlns=\"http://www.imsproject.org/xsd/imscp_rootv1p1p2\" xmlns:adlcp=\"http://www.adlnet.org/xsd/adlcp_rootv1p2\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.imsproject.org/xsd/imscp_rootv1p1p2 imscp_rootv1p1p2.xsd http://www.imsglobal.org/xsd/imsmd_rootv1p2p1 imsmd_rootv1p2p1.xsd http://www.adlnet.org/xsd/adlcp_rootv1p2 adlcp_rootv1p2.xsd\"><metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata><organizations default=\"CT_ORG\"><organization identifier=\"CT_ORG\" structure=\"hierarchical\"><title>",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest identifier=\"CT_MANIFEST\" version=\"1\" xmlns=\"http://www.imsproject.org/xsd/imscp_rootv1p1p2\" xmlns:adlcp=\"http://www.adlnet.org/xsd/adlcp_rootv1p2\"",
+    )?;
+    if with_controls {
+        append(
+            &mut out,
+            &format!(
+                " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"{CP_NAMESPACE} {CP_NAME} {ADL_NAMESPACE} {ADL_NAME}\""
+            ),
+        )?;
+    }
+    append(
+        &mut out,
+        "><metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata><organizations default=\"CT_ORG\"><organization identifier=\"CT_ORG\" structure=\"hierarchical\"><title>",
     )?;
     escape(&mut out, title)?;
     append(
@@ -207,18 +213,21 @@ pub(super) fn check_sizes(documents: &document::Documents, video_bytes: u64) -> 
         .scorm
         .as_ref()
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?;
-    let entries = [
-        ("imsmanifest.xml", scorm.manifest.len() as u64),
-        ("index.html", documents.html.len() as u64),
-    ]
-    .into_iter()
-    .chain(
-        ASSETS
-            .into_iter()
-            .chain(SCHEMAS)
-            .map(|(name, text)| (name, text.len() as u64)),
-    )
-    .chain(std::iter::once(("video.mp4", video_bytes)));
+    let entries = std::iter::once(("imsmanifest.xml", scorm.manifest.len() as u64))
+        .chain(
+            scorm
+                .controls
+                .iter()
+                .flat_map(|controls| controls.entries())
+                .map(|(name, bytes)| (name, bytes.len() as u64)),
+        )
+        .chain(std::iter::once(("index.html", documents.html.len() as u64)))
+        .chain(
+            ASSETS
+                .into_iter()
+                .map(|(name, text)| (name, text.len() as u64)),
+        )
+        .chain(std::iter::once(("video.mp4", video_bytes)));
     zip32_size(entries)?;
     Ok(())
 }

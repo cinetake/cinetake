@@ -40,6 +40,24 @@ fn half_width_japanese_punctuation_alone_requests_optional_fonts() {
 }
 
 #[test]
+fn presented_indic_scripts_request_optional_fonts() {
+    // Indic fonts are large and load with the optional CJK set.
+    let state = FontState::default();
+    for text in [
+        "हिन्दी",
+        "বাংলা",
+        "தமிழ்",
+        "తెలుగు",
+        "ಕನ್ನಡ",
+        "മലയാളം",
+        "සිංහල",
+        "Latin ਪੰਜਾਬੀ",
+    ] {
+        assert!(state.needs_cjk_for_text(text), "visible text: {text:?}");
+    }
+}
+
+#[test]
 fn unrelated_text_does_not_request_cjk_fonts() {
     let state = FontState::default();
     for text in [
@@ -50,7 +68,7 @@ fn unrelated_text_does_not_request_cjk_fonts() {
         "Привет",
         "Ελληνικά",
         "العربية",
-        "हिन्दी",
+        "עברית",
         "🙂 🎥",
         "a\u{301}",
         "music 𝄞",

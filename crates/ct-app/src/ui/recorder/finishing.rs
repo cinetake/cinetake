@@ -92,7 +92,7 @@ pub fn status_panel(
         // The capture-excluded bar is always dark, independently of the editor.
         *ui.visuals_mut() = egui::Visuals::dark();
         ui.visuals_mut().override_text_color = Some(egui::Color32::WHITE);
-        ui.vertical(|ui| {
+        crate::ui::direction::vertical(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spinner();
                 ui.label(tr(if discarding {

@@ -137,6 +137,43 @@ impl Default for ChromaKey {
     }
 }
 
+/// Removes the background around people without a green screen. The coverage comes
+/// from a segmentation mask computed beforehand for the clip's source video (runtime
+/// data, not saved in the project); these settings only shape its edge.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct BackgroundRemoval {
+    /// Moves the edge (-1..=1): positive values shrink the kept area, negative values
+    /// grow it, 0 keeps the mask's own edge.
+    pub edge: f32,
+    /// Width of the soft edge (0..=1): 1 keeps the mask's own soft edge, 0 cuts hard.
+    pub softness: f32,
+}
+
+impl Default for BackgroundRemoval {
+    fn default() -> Self {
+        Self {
+            edge: 0.0,
+            softness: 1.0,
+        }
+    }
+}
+
+impl BackgroundRemoval {
+    /// Narrowest soft edge, so that a hard cut still has a defined slope.
+    pub const MIN_SOFTNESS: f32 = 1.0 / 255.0;
+
+    /// The mask values `(low, high)` mapped onto coverage 0 and 1; values between
+    /// them ramp linearly. Out-of-range or non-finite settings are clamped first.
+    pub fn ramp(&self) -> (f32, f32) {
+        let finite = |v: f32, fallback: f32| if v.is_finite() { v } else { fallback };
+        let edge = finite(self.edge, 0.0).clamp(-1.0, 1.0);
+        let width = finite(self.softness, 1.0).clamp(Self::MIN_SOFTNESS, 1.0);
+        let center = 0.5 + 0.5 * edge;
+        (center - width / 2.0, center + width / 2.0)
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MaskShape {
     #[default]
@@ -335,6 +372,9 @@ pub struct VisualEffects {
     pub matte: Option<crate::matte::Matte>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chroma_key: Option<ChromaKey>,
+    /// Project format 52 and later.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background_removal: Option<BackgroundRemoval>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorAdjust>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -384,6 +424,10 @@ mod tests {
             motion_blur: None,
             matte: None,
             chroma_key: Some(ChromaKey::default()),
+            background_removal: Some(BackgroundRemoval {
+                edge: -0.25,
+                softness: 0.5,
+            }),
             color: Some(COLOR_PRESETS[0].1),
             lut: Some(LutFilter {
                 path: "look.cube".into(),
@@ -462,5 +506,27 @@ mod tests {
             assert!(COLOR_PRESETS[..i].iter().all(|(other, _)| other != id));
             assert_ne!(*adjust, ColorAdjust::NEUTRAL, "{id}");
         }
+    }
+
+    #[test]
+    fn background_removal_defaults_keep_the_mask_edge() {
+        assert_eq!(BackgroundRemoval::default().ramp(), (0.0, 1.0));
+        let loaded: BackgroundRemoval = serde_json::from_str("{}").unwrap();
+        assert_eq!(loaded, BackgroundRemoval::default());
+        let fx: VisualEffects = serde_json::from_str(r#"{"background_removal":{}}"#).unwrap();
+        assert_eq!(fx.background_removal, Some(BackgroundRemoval::default()));
+    }
+
+    #[test]
+    fn background_removal_ramp_shifts_and_narrows_the_edge() {
+        let ramp = |edge, softness| BackgroundRemoval { edge, softness }.ramp();
+        // A positive edge shrinks the kept area: more of the mask counts as background.
+        assert_eq!(ramp(0.5, 0.5), (0.5, 1.0));
+        assert_eq!(ramp(-0.5, 0.5), (0.0, 0.5));
+        // Zero softness still has a slope; out-of-range and non-finite values clamp.
+        let (low, high) = ramp(0.0, 0.0);
+        assert!((high - low - BackgroundRemoval::MIN_SOFTNESS).abs() < 1e-6);
+        assert_eq!(ramp(3.0, 9.0), ramp(1.0, 1.0));
+        assert_eq!(ramp(f32::NAN, f32::INFINITY), (0.0, 1.0));
     }
 }

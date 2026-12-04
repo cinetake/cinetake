@@ -21,6 +21,7 @@ fn fixture(inverted: bool) -> (Project, ClipId) {
     red.effects.motion_blur = Some(MotionBlur {
         exposure: ms(900),
         include_camera: true,
+        include_content: false,
     });
     red.effects.matte = Some(Matte {
         source: MatteSource::Track(p.timeline.tracks[1].id),

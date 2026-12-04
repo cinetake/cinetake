@@ -1,5 +1,6 @@
 //! Runtime-only bounds; the explicit command owns the single timeline edit.
 use super::*;
+use crate::ui::direction::GridExt as _;
 use ct_i18n::tr;
 use egui::{Button, DragValue, RichText, Ui};
 
@@ -11,7 +12,7 @@ pub(super) fn show(ui: &mut Ui, app: &mut EditorApp) {
     {
         egui::Grid::new("silence_cut_bounds")
             .num_columns(2)
-            .show(ui, |ui| {
+            .show_in_direction(ui, |ui| {
                 for (key, is_start) in [("silence-cut-start", true), ("silence-cut-end", false)] {
                     // Read the current draft again: the first field may have
                     // changed it in this pass. Merely painting never writes Time.
@@ -23,18 +24,24 @@ pub(super) fn show(ui: &mut Ui, app: &mut EditorApp) {
                         (start + Time(1)).as_seconds()..=bounds.end.as_seconds()
                     };
                     let mut seconds = value.as_seconds();
-                    ui.label(tr(key));
-                    let response = ui.add(
-                        DragValue::new(&mut seconds)
-                            .speed(0.001)
-                            .fixed_decimals(3)
-                            .range(range),
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr(key));
+                        },
+                        |ui| {
+                            let response = ui.add(
+                                DragValue::new(&mut seconds)
+                                    .speed(0.001)
+                                    .fixed_decimals(3)
+                                    .range(range),
+                            );
+                            crate::ui::widgets::accessible_name(&response, &tr(key));
+                            if response.changed() {
+                                adjust(app, is_start, Time::from_seconds(seconds));
+                            }
+                        },
                     );
-                    crate::ui::widgets::accessible_name(&response, &tr(key));
-                    if response.changed() {
-                        adjust(app, is_start, Time::from_seconds(seconds));
-                    }
-                    ui.end_row();
                 }
             });
     }

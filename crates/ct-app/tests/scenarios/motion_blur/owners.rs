@@ -89,6 +89,7 @@ pub fn selection_flow() {
             clip.effects.motion_blur = Some(MotionBlur {
                 exposure: Time::from_millis(80),
                 include_camera: false,
+                include_content: false,
             });
             p.timeline.insert_clip(0, clip)
         })
@@ -113,6 +114,7 @@ pub fn document_flow() {
     mutable_clip(&mut replacement, id).effects.motion_blur = Some(MotionBlur {
         exposure: Time::from_millis(80),
         include_camera: false,
+        include_content: false,
     });
     app(&mut h).doc = Document::new(replacement.clone(), None);
     assert_ne!(app(&mut h).doc.instance_id(), old_instance);
@@ -131,6 +133,7 @@ pub fn focused_reused_id_flow() {
             child.effects.motion_blur = Some(MotionBlur {
                 exposure: Time::from_millis(80),
                 include_camera: false,
+                include_content: false,
             });
             let mut timeline = Timeline::with_tracks(p.timeline.tracks.len());
             let local_id = timeline.insert_clip(0, child).unwrap();

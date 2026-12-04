@@ -15,7 +15,9 @@ pub fn show_window(app: &mut EditorApp, ctx: &Context) {
         .id(egui::Id::new("transcript-reviewed-cut"))
         .open(&mut opened)
         .default_width(560.0)
-        .show(ctx, |ui| contents(ui, app, ctx));
+        .show(ctx, |ui| {
+            crate::ui::direction::content(ui, |ui| contents(ui, app, ctx))
+        });
     if !opened {
         super::close(app);
     }

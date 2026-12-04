@@ -3,9 +3,11 @@
 //! Values show the state at the playhead. Editing an animated property creates or
 //! updates a keyframe there; the ◆ button adds or removes a keyframe explicitly.
 
+use crate::ui::direction::GridExt as _;
+use crate::ui::direction::ShowMirrored as _;
 use ct_i18n::tr;
 use ct_model::{Clip, ClipId, ClipSource, Time};
-use egui::{DragValue, Frame, Grid, Margin, Panel, RichText, ScrollArea, Stroke, Ui};
+use egui::{DragValue, Frame, Grid, Margin, RichText, ScrollArea, Stroke, Ui};
 use egui_phosphor::regular as icon;
 
 use crate::app::EditorApp;
@@ -18,7 +20,7 @@ pub(crate) mod snapshot;
 pub fn show(ui: &mut Ui, app: &mut EditorApp) {
     snapshot::retire(app);
     let palette = Palette::of(ui);
-    Panel::right("properties")
+    crate::ui::direction::end_panel(ui.ctx(), "properties")
         .resizable(true)
         .default_size(300.0)
         .min_size(240.0)
@@ -29,7 +31,7 @@ pub fn show(ui: &mut Ui, app: &mut EditorApp) {
                 .inner_margin(Margin::symmetric(12, 10))
                 .stroke(Stroke::new(1.0, palette.border)),
         )
-        .show(ui, |ui| {
+        .show_mirrored(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(icon::SLIDERS)
@@ -170,17 +172,31 @@ fn clip_properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, palette: &Palet
     Grid::new("clip_info")
         .num_columns(2)
         .spacing([12.0, 4.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
+            // Right to left, the labels take the right column.
+            use crate::ui::direction::cells;
             let row = |ui: &mut Ui, label: &str, value: String| {
-                ui.label(RichText::new(tr(label)).color(palette.text_weak));
-                ui.label(RichText::new(value).monospace());
-                ui.end_row();
+                cells(
+                    ui,
+                    |ui| {
+                        ui.label(RichText::new(tr(label)).color(palette.text_weak));
+                    },
+                    |ui| {
+                        ui.label(RichText::new(value).monospace());
+                    },
+                );
             };
             if let Some(media) = &media {
-                ui.label(RichText::new(tr("prop-source")).color(palette.text_weak));
-                ui.label(&media.name)
-                    .on_hover_text(media.path.display().to_string());
-                ui.end_row();
+                cells(
+                    ui,
+                    |ui| {
+                        ui.label(RichText::new(tr("prop-source")).color(palette.text_weak));
+                    },
+                    |ui| {
+                        ui.label(&media.name)
+                            .on_hover_text(media.path.display().to_string());
+                    },
+                );
             }
             row(ui, "prop-track", (r.track + 1).to_string());
             row(ui, "prop-start", clip.start.timecode(rate));
@@ -216,7 +232,7 @@ fn clip_properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, palette: &Palet
         Grid::new("clip_transform")
             .num_columns(3)
             .spacing([8.0, 6.0])
-            .show(ui, |ui| {
+            .show_in_direction(ui, |ui| {
                 for prop in [
                     Prop::PositionX,
                     Prop::PositionY,
@@ -251,7 +267,7 @@ fn clip_properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, palette: &Palet
         Grid::new("clip_audio")
             .num_columns(3)
             .spacing([8.0, 6.0])
-            .show(ui, |ui| {
+            .show_in_direction(ui, |ui| {
                 property_row(ui, app, id, &clip, local, Prop::Volume, palette);
             });
         crate::ui::audio_fx::properties(ui, app, id, &clip, palette);
@@ -290,6 +306,30 @@ fn property_row(
     prop: Prop,
     palette: &Palette,
 ) {
+    // Label, value and keyframe button; right to left the label takes the right column.
+    let cells = if crate::ui::direction::is_rtl(ui.ctx()) {
+        [Cell::Key, Cell::Value, Cell::Label]
+    } else {
+        [Cell::Label, Cell::Value, Cell::Key]
+    };
+    for cell in cells {
+        match cell {
+            Cell::Label => property_label(ui, prop, palette),
+            Cell::Value => property_value(ui, app, id, clip, local, prop),
+            Cell::Key => property_key(ui, app, clip, local, prop, palette),
+        }
+    }
+    ui.end_row();
+}
+
+/// Cells of a property row.
+enum Cell {
+    Label,
+    Value,
+    Key,
+}
+
+fn property_label(ui: &mut Ui, prop: Prop, palette: &Palette) {
     let label = prop.label();
     let text = if label.len() == 1 {
         label.to_owned()
@@ -297,6 +337,16 @@ fn property_row(
         tr(label)
     };
     ui.label(RichText::new(text).color(palette.text_weak));
+}
+
+fn property_value(
+    ui: &mut Ui,
+    app: &mut EditorApp,
+    id: ClipId,
+    clip: &Clip,
+    local: Time,
+    prop: Prop,
+) {
     let mut value = prop.get(clip, local);
     let (speed, range, suffix) = prop.speed_and_range();
     let response = ui.add(
@@ -309,6 +359,16 @@ fn property_row(
     if response.changed() {
         app.edit_clip_live("Change property", id, |c| prop.set(c, local, value));
     }
+}
+
+fn property_key(
+    ui: &mut Ui,
+    app: &mut EditorApp,
+    clip: &Clip,
+    local: Time,
+    prop: Prop,
+    palette: &Palette,
+) {
     let has_key = prop.channel().has_key(clip, local);
     let color = if has_key {
         brand::ACCENT_HOVER
@@ -335,5 +395,4 @@ fn property_row(
     if response.on_hover_text(tooltip).clicked() {
         command.execute(app);
     }
-    ui.end_row();
 }

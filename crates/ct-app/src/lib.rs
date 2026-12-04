@@ -3,7 +3,9 @@
 pub mod actions;
 pub mod alignment_review;
 pub mod app;
+pub mod app_icon;
 pub mod asset_library;
+mod background_model;
 pub mod batch_export;
 pub mod canvas_render;
 mod caption_notices;
@@ -22,10 +24,12 @@ pub mod fuzzy;
 pub mod html_export;
 pub mod image_sequence_import;
 pub mod lottie_artwork;
+mod mask_analysis;
 pub mod media_browser;
 pub mod media_cache;
 pub mod media_library;
 pub mod media_replace;
+mod model_fetch;
 pub mod palette_commands;
 pub mod preferences;
 pub mod preview;
@@ -51,6 +55,9 @@ pub mod timed_layout_review;
 pub mod training_review;
 pub mod transcription_review;
 pub mod ui;
+mod update_check;
+#[cfg(windows)]
+mod win_http;
 
 pub use app::EditorApp;
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 
 pub(super) fn show(ui: &mut egui::Ui, state: &mut State, editable: bool) {
@@ -110,56 +111,71 @@ pub(super) fn settings(ui: &mut egui::Ui, item: &mut Item) {
             Grid::new("batch-preset")
                 .num_columns(2)
                 .spacing([16.0, 6.0])
-                .show(ui, |ui| {
+                .show_in_direction(ui, |ui| {
                     crate::ui::export_dialog::delivery_row(
                         ui,
                         &mut item.delivery,
                         &mut item.output,
                         &item.options,
                     );
-                    ui.label(tr("export-format"));
-                    let before = item.options.format;
-                    let before_encoding = item.options.encoding();
-                    egui::ComboBox::from_id_salt("batch-format")
-                        .selected_text(tr(before.label_id()))
-                        .show_choices(ui, |ui| {
-                            for format in Format::ALL {
-                                ui.selectable_value(
-                                    &mut item.options.format,
-                                    format,
-                                    tr(format.label_id()),
-                                );
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("export-format"));
+                        },
+                        |ui| {
+                            let before = item.options.format;
+                            let before_encoding = item.options.encoding();
+                            egui::ComboBox::from_id_salt("batch-format")
+                                .selected_text(tr(before.label_id()))
+                                .show_choices(ui, |ui| {
+                                    for format in Format::ALL {
+                                        ui.selectable_value(
+                                            &mut item.options.format,
+                                            format,
+                                            tr(format.label_id()),
+                                        );
+                                    }
+                                });
+                            if before != item.options.format {
+                                item.options.preset = crate::export_presets::ExportPreset::Custom;
+                                if item.options.format == Format::Custom {
+                                    item.options.custom = before_encoding;
+                                }
+                                item.output
+                                    .set_extension(item.delivery.extension(&item.options));
                             }
-                        });
-                    if before != item.options.format {
-                        item.options.preset = crate::export_presets::ExportPreset::Custom;
-                        if item.options.format == Format::Custom {
-                            item.options.custom = before_encoding;
-                        }
-                        item.output
-                            .set_extension(item.delivery.extension(&item.options));
-                    }
-                    ui.end_row();
-                    ui.label(tr("export-file"));
-                    ui.horizontal(|ui| {
-                        let mut name = item
-                            .output
-                            .file_name()
-                            .unwrap_or_default()
-                            .to_string_lossy()
-                            .into_owned();
-                        let response = ui.text_edit_singleline(&mut name);
-                        crate::ui::widgets::accessible_name(&response, &tr("batch-output-name"));
-                        if response.changed()
-                            && !name.is_empty()
-                            && !name.contains(['/', '\\', ':'])
-                            && name != "."
-                            && name != ".."
-                        {
-                            item.output.set_file_name(name);
-                        }
-                    });
-                    ui.end_row();
+                        },
+                    );
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(tr("export-file"));
+                        },
+                        |ui| {
+                            ui.horizontal(|ui| {
+                                let mut name = item
+                                    .output
+                                    .file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .into_owned();
+                                let response = ui.text_edit_singleline(&mut name);
+                                crate::ui::widgets::accessible_name(
+                                    &response,
+                                    &tr("batch-output-name"),
+                                );
+                                if response.changed()
+                                    && !name.is_empty()
+                                    && !name.contains(['/', '\\', ':'])
+                                    && name != "."
+                                    && name != ".."
+                                {
+                                    item.output.set_file_name(name);
+                                }
+                            });
+                        },
+                    );
                     let extension = item.options.extension();
                     if item.delivery.is_web_package() {
                         crate::ui::export_dialog::html_rows(ui, &mut item.options, None, None);

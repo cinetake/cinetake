@@ -1,6 +1,6 @@
 [package]
 name = "ct-i18n"
-description = "Localization (Fluent) for English, German and Russian"
+description = "Localization (Fluent) of the user interface"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,3 +15,4 @@ unic-langid.workspace = true
 sys-locale.workspace = true
 serde.workspace = true
 log.workspace = true
+unicode-bidi.workspace = true

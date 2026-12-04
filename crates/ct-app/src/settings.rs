@@ -55,6 +55,7 @@ pub struct Settings {
     #[serde(skip_serializing_if = "preferences::is_default")]
     pub performance: PerformancePreferences,
     /// `None` follows the operating system language.
+    #[serde(deserialize_with = "language_or_system")]
     pub language: Option<Language>,
     pub theme: ThemeChoice,
     /// Whether the tool drawer next to the tool tabs is expanded.
@@ -71,6 +72,13 @@ pub struct Settings {
     /// Whether timeline edits snap to edges, markers and the playhead.
     #[serde(skip_serializing_if = "is_true")]
     pub snapping: bool,
+    /// Explicit opt-in to checking the Windows release feed once per session.
+    #[serde(skip_serializing_if = "preferences::is_default")]
+    pub auto_check_updates: bool,
+    /// The background removal model file the person set up. Its exact size and
+    /// SHA-256 are checked again before each use; the file itself is never managed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background_removal_model: Option<PathBuf>,
 }
 
 fn is_true(value: &bool) -> bool {
@@ -91,6 +99,8 @@ impl Default for Settings {
             favorite_annotations: Vec::new(),
             shortcuts: Default::default(),
             snapping: true,
+            auto_check_updates: false,
+            background_removal_model: None,
         }
     }
 }
@@ -276,6 +286,16 @@ impl Settings {
             ),
             shortcuts: pick(&self.shortcuts, &base.shortcuts, &disk.shortcuts),
             snapping: pick(&self.snapping, &base.snapping, &disk.snapping),
+            auto_check_updates: pick(
+                &self.auto_check_updates,
+                &base.auto_check_updates,
+                &disk.auto_check_updates,
+            ),
+            background_removal_model: pick(
+                &self.background_removal_model,
+                &base.background_removal_model,
+                &disk.background_removal_model,
+            ),
         };
         if self.recent_projects != base.recent_projects {
             for path in &disk.recent_projects {
@@ -338,6 +358,25 @@ fn keep_unreadable(path: &Path) -> io::Result<PathBuf> {
     Err(io::Error::other("too many kept settings files"))
 }
 
+/// Reads the saved language. A language this version does not know (one that a newer
+/// version added, such as a further right-to-left language) follows the operating
+/// system language instead of making the whole settings file unreadable.
+fn language_or_system<'de, D>(deserializer: D) -> Result<Option<Language>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| match Language::deserialize(&value) {
+        Ok(language) => Some(language),
+        Err(error) => {
+            log::warn!(
+                "unknown UI language {value} in the settings ({error}); following the system language"
+            );
+            None
+        }
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -356,6 +395,7 @@ mod tests {
             language: Some(Language::Russian),
             theme: ThemeChoice::Light,
             show_tools: false,
+            auto_check_updates: true,
             ..Settings::default()
         };
         settings.push_recent(PathBuf::from("a.ctproj"));
@@ -365,10 +405,46 @@ mod tests {
     }
 
     #[test]
+    fn arabic_is_saved_and_an_unknown_language_follows_the_system() {
+        let path = temp_file("languages");
+        let arabic = Settings {
+            language: Some(Language::Arabic),
+            theme: ThemeChoice::Light,
+            ..Settings::default()
+        };
+        arabic.save_to(&path).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(written.contains(r#""language": "Arabic""#), "{written}");
+        assert_eq!(Settings::load_from(&path), Some(arabic));
+
+        // A newer version's language keeps every other setting of the file.
+        std::fs::write(
+            &path,
+            r#"{"language":"Bengali","theme":"Light","show_tools":false}"#,
+        )
+        .unwrap();
+        let (settings, kept) = Settings::load_or_take_over_keeping(&path, &[]);
+        let settings = settings.expect("the file stays readable");
+        assert_eq!(kept, None, "nothing needs to be kept aside");
+        assert_eq!(settings.language, None);
+        assert_eq!(settings.theme, ThemeChoice::Light);
+        assert!(!settings.show_tools);
+        for value in ["null", "42", r#"{"x":1}"#] {
+            let parsed: Settings =
+                serde_json::from_str(&format!(r#"{{"language":{value},"theme":"Light"}}"#))
+                    .unwrap();
+            assert_eq!(parsed.language, None, "{value}");
+            assert_eq!(parsed.theme, ThemeChoice::Light, "{value}");
+        }
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
     fn missing_and_unknown_fields_are_tolerated() {
         let parsed: Settings =
             serde_json::from_str(r#"{"theme":"Light","future_field":1}"#).unwrap();
         assert_eq!(parsed.theme, ThemeChoice::Light);
+        assert!(!parsed.auto_check_updates);
         assert!(parsed.show_properties);
         assert_eq!(parsed.language, None);
     }
@@ -423,8 +499,8 @@ mod tests {
     fn unreadable_settings_are_kept_before_defaults_replace_them() {
         let path = temp_file("unreadable");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        // One unknown value (a newer version's language, a typo) fails the file.
-        let original = br#"{"language":"Klingon","theme":"Light"}"#;
+        // One unknown value (a newer version's theme, a typo) fails the file.
+        let original = br#"{"language":"German","theme":"Klingon"}"#;
         std::fs::write(&path, original).unwrap();
         let (settings, kept) = Settings::load_or_take_over_keeping(&path, &[]);
         assert_eq!(settings, None);

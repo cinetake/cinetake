@@ -41,6 +41,9 @@ pub(super) struct Prepared {
     pub(super) resources: ResourceCapture,
     pub(super) artifact: Artifact,
     pub(super) presentation: RecordingPresentation,
+    /// Where imported synthetic media lie in the recording, from the captured
+    /// project on the recording's own clock (B1 provenance).
+    pub(super) imported: Vec<ct_model::provenance::Segment>,
     pub(super) info: MediaInfo,
     pub(super) reused: bool,
     store: Store,
@@ -91,6 +94,22 @@ impl Prepared {
     }
 }
 
+/// The segments of imported synthetic media that the captured render evaluates,
+/// on the clock of the expected output, which the audit holds the actual file to.
+fn imported_segments(capture: &Capture) -> Vec<ct_model::provenance::Segment> {
+    let expected = capture.expected_output();
+    ct_engine::export::marking::segments(
+        capture.project(),
+        capture.render_job_at(PathBuf::new()).range,
+        ct_engine::export::marking::RecordingClock {
+            frame_rate: expected.frame_rate,
+            frames: expected.frames,
+            sample_rate: expected.audio.sample_rate,
+            audio_end: expected.audio_end,
+        },
+    )
+}
+
 pub(super) fn prepare(
     request: PrepareRequest,
     cancel: &AtomicBool,
@@ -106,6 +125,7 @@ pub(super) fn prepare(
         environment.render.clone(),
     )?;
     let resources = capture.fingerprint(cancel)?;
+    let imported = imported_segments(&capture);
     let key = fingerprint(resources.fingerprint())?;
     environment.verify(cancel)?;
     let store = if request.initialize_store {
@@ -178,6 +198,7 @@ pub(super) fn prepare(
         resources,
         artifact,
         presentation,
+        imported,
         info,
         reused,
         store,

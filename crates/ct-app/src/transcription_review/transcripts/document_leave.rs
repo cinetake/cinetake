@@ -1,5 +1,6 @@
 //! One owned document-leave intent; unapplied text is never a document mutation.
 use super::*;
+use crate::ui::direction::ShowMirrored as _;
 use crate::{app::Pending, scoped_editor::EditorOwner};
 use ct_model::ClipId;
 use egui::{Id, Modal, PointerButton};
@@ -212,7 +213,7 @@ pub(super) fn show(app: &mut EditorApp, ctx: &Context) {
     };
     let mut editing = false;
     let mut discard_request = None;
-    let modal = Modal::new(Id::new("transcript-document-leave")).show(ctx, |ui| {
+    let modal = Modal::new(Id::new("transcript-document-leave")).show_mirrored(ctx, |ui| {
         ui.set_max_width(460.0);
         ui.heading(ct_i18n::tr("transcript-leave-title"));
         ui.label(ct_i18n::tr(match &request.stage {

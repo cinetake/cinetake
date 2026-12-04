@@ -4,6 +4,7 @@ use super::{
     report::{Report, Severity},
 };
 use crate::EditorApp;
+use crate::ui::direction::ShowMirrored as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use ct_i18n::tr;
 use egui::{Button, Label, ScrollArea};
@@ -49,7 +50,7 @@ pub fn show_window(app: &mut EditorApp, ctx: &egui::Context) {
         .default_height(620.0)
         .max_width((ctx.content_rect().width() - 40.0).max(260.0))
         .max_height((ctx.content_rect().height() - 60.0).max(220.0))
-        .show(ctx, |ui| {
+        .show_mirrored(ctx, |ui| {
             ui.label(tr("shotlist-session-note"));
             // Keep all lifecycle controls reachable above long reports/shot text.
             ui.horizontal_wrapped(|ui| {

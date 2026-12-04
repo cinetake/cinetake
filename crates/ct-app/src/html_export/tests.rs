@@ -13,4 +13,6 @@ mod transactions;
 
 mod captions;
 mod scorm;
+#[cfg(windows)]
+mod scorm_schemas;
 mod training;

@@ -182,7 +182,16 @@ fn owner(path: &Path) -> io::Result<Owner> {
         || path.file_name().and_then(|n| n.to_str()) != Some(&owner.id)
         || owner.reserved <= HEADER_RESERVE
         || !owner.key.source.is_absolute()
-        || !matches!(owner.key.asset, Asset::Proxy { profile, stream } if Profile::from_cache_id(profile).is_some() && owner.info.video_stream(stream).is_some())
+        || !match owner.key.asset {
+            Asset::Proxy { profile, stream } => {
+                Profile::from_cache_id(profile).is_some()
+                    && owner.info.video_stream(stream).is_some()
+            }
+            Asset::BackgroundMask {
+                stream, start, end, ..
+            } => start < end && owner.info.video_stream(stream).is_some(),
+            _ => false,
+        }
     {
         return Err(invalid());
     }
@@ -274,8 +283,11 @@ pub(super) fn load(path: &Path, key: &Key, info: &MediaInfo) -> io::Result<Ready
         .take(ct_media::proxy::MAX_INDEX_BYTES as u64 + 1)
         .read_to_end(&mut bytes)?;
     let index = Arc::new(ProxyIndex::decode(&bytes).map_err(io::Error::other)?);
-    let Asset::Proxy { stream, profile } = key.asset else {
-        return Err(invalid());
+    let (stream, profile) = match key.asset {
+        Asset::Proxy { stream, profile } => (stream, profile),
+        // Masks are derived at the default profile's size.
+        Asset::BackgroundMask { stream, .. } => (stream, Profile::default().cache_id()),
+        _ => return Err(invalid()),
     };
     if index.profile().cache_id() != profile
         || index.original_stream_index() != stream

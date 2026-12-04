@@ -85,3 +85,31 @@ fn explicit_cjk_preference_changes_once_and_survives_latin_ui_changes() {
         ]
     );
 }
+
+#[test]
+fn indic_fonts_load_once_without_the_cjk_set_and_stay_after_cjk() {
+    let ctx = Context::default();
+    settle(&ctx);
+    let mut state = FontState::default();
+    assert!(state.needs_cjk_for_text("हिन्दी"));
+    let mut loads = 0;
+    for _ in 0..3 {
+        state.ensure_indic_with(&ctx, || {
+            loads += 1;
+            FontDefinitions::default()
+        });
+    }
+    assert_eq!(loads, 1, "an Indic UI loads its fonts once");
+    assert!(state.indic);
+    assert_eq!(state.cjk_for, None, "the CJK set stays unloaded");
+    assert!(!state.needs_cjk_for_text("हिन्दी বাংলা"));
+    assert!(
+        state.needs_cjk_for_text("日本語"),
+        "CJK text still asks for its fonts"
+    );
+    settle(&ctx);
+    // Loading the CJK set keeps the Indic fonts.
+    state.ensure_cjk_with(&ctx, Language::Japanese, |_| FontDefinitions::default());
+    assert!(state.indic);
+    assert!(!state.needs_cjk_for_text("日本語 हिन्दी"));
+}

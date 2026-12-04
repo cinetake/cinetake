@@ -1,5 +1,6 @@
 //! Transitions drawer and the transition rows of the clip properties.
 
+use crate::ui::direction::GridExt as _;
 use crate::ui::widgets::ComboBoxExt as _;
 use ct_i18n::tr;
 use ct_model::animation::Easing;
@@ -291,114 +292,131 @@ pub fn properties(ui: &mut Ui, app: &mut EditorApp, id: ClipId, clip: &Clip, pal
     egui::Grid::new(("clip_transitions", id))
         .num_columns(2)
         .spacing([8.0, 6.0])
-        .show(ui, |ui| {
+        .show_in_direction(ui, |ui| {
             for (edge, label, current) in [
                 (Edge::Start, "transitions-start", clip.transitions.start),
                 (Edge::End, "transitions-end", clip.transitions.end),
             ] {
-                ui.label(RichText::new(tr(label)).color(palette.text_weak));
-                ui.horizontal(|ui| {
-                    let mut chosen: Option<Option<Transition>> = None;
-                    let selected =
-                        current.map_or_else(|| tr("transition-none"), |t| tr(kind_label(t.kind)));
-                    let kind_response = ComboBox::from_id_salt((label, id))
-                        .width(120.0)
-                        .selected_text(selected)
-                        .show_choices(ui, |ui| {
-                            if ui
-                                .selectable_label(current.is_none(), tr("transition-none"))
-                                .clicked()
-                            {
-                                commands::Command::Remove(edge).execute(app);
-                            }
-                            for kind in TransitionKind::ALL {
-                                let is = current.is_some_and(|t| t.kind.same_family(kind));
-                                if ui.selectable_label(is, tr(kind_label(kind))).clicked() {
-                                    commands::Command::Kind(edge, kind).execute(app);
-                                }
-                            }
-                        })
-                        .response;
-                    super::widgets::accessible_name(
-                        &kind_response,
-                        &tr(if edge == Edge::Start {
-                            "palette-transition-start-title"
-                        } else {
-                            "palette-transition-end-title"
-                        }),
-                    );
-                    if let Some(t) = current {
-                        if let Some(direction) = t.kind.direction() {
-                            let response = ComboBox::from_id_salt((label, id, "direction"))
-                                .width(36.0)
-                                .selected_text(direction_icon(direction))
+                crate::ui::direction::cells(
+                    ui,
+                    |ui| {
+                        ui.label(RichText::new(tr(label)).color(palette.text_weak));
+                    },
+                    |ui| {
+                        ui.horizontal(|ui| {
+                            let mut chosen: Option<Option<Transition>> = None;
+                            let selected = current
+                                .map_or_else(|| tr("transition-none"), |t| tr(kind_label(t.kind)));
+                            let kind_response = ComboBox::from_id_salt((label, id))
+                                .width(120.0)
+                                .selected_text(selected)
                                 .show_choices(ui, |ui| {
-                                    for d in Direction::ALL {
-                                        let text = format!(
-                                            "{}  {}",
-                                            direction_icon(d),
-                                            tr(direction_label(d))
-                                        );
-                                        if ui.selectable_label(d == direction, text).clicked() {
-                                            chosen = Some(Some(Transition {
-                                                kind: t.kind.with_direction(d),
-                                                ..t
-                                            }));
+                                    if ui
+                                        .selectable_label(current.is_none(), tr("transition-none"))
+                                        .clicked()
+                                    {
+                                        commands::Command::Remove(edge).execute(app);
+                                    }
+                                    for kind in TransitionKind::ALL {
+                                        let is = current.is_some_and(|t| t.kind.same_family(kind));
+                                        if ui.selectable_label(is, tr(kind_label(kind))).clicked() {
+                                            commands::Command::Kind(edge, kind).execute(app);
                                         }
                                     }
                                 })
                                 .response;
                             super::widgets::accessible_name(
-                                &response,
-                                &tr("transitions-direction"),
-                            );
-                        }
-                        let mut seconds = t.duration.as_seconds() as f32;
-                        if ui
-                            .add(
-                                DragValue::new(&mut seconds)
-                                    .range(0.05..=30.0)
-                                    .speed(0.02)
-                                    .suffix(tr("transition-seconds"))
-                                    .max_decimals(2),
-                            )
-                            .changed()
-                        {
-                            // Dragging the length is one undo step.
-                            let transition = Transition {
-                                duration: Time::from_seconds(seconds as f64),
-                                ..t
-                            };
-                            app.edit_project_live("Change transition", |p| {
-                                p.timeline.set_transition(id, edge, Some(transition))
-                            });
-                        }
-                    }
-                    if let Some(transition) = chosen {
-                        app.finish_live_edit();
-                        app.edit("Change transition", |p| {
-                            p.timeline.set_transition(id, edge, transition)
-                        });
-                    }
-                });
-                ui.end_row();
-                if let Some(transition) = current {
-                    ui.label(RichText::new(tr("transition-easing")).color(palette.text_weak));
-                    let mut easing = transition.easing;
-                    if easing_editor(ui, &mut easing, (label, id, "easing")) {
-                        app.finish_live_edit();
-                        app.edit("Change transition easing", |project| {
-                            project.timeline.set_transition(
-                                id,
-                                edge,
-                                Some(Transition {
-                                    easing,
-                                    ..transition
+                                &kind_response,
+                                &tr(if edge == Edge::Start {
+                                    "palette-transition-start-title"
+                                } else {
+                                    "palette-transition-end-title"
                                 }),
-                            )
+                            );
+                            if let Some(t) = current {
+                                if let Some(direction) = t.kind.direction() {
+                                    let response = ComboBox::from_id_salt((label, id, "direction"))
+                                        .width(36.0)
+                                        .selected_text(direction_icon(direction))
+                                        .show_choices(ui, |ui| {
+                                            for d in Direction::ALL {
+                                                let text = format!(
+                                                    "{}  {}",
+                                                    direction_icon(d),
+                                                    tr(direction_label(d))
+                                                );
+                                                if ui
+                                                    .selectable_label(d == direction, text)
+                                                    .clicked()
+                                                {
+                                                    chosen = Some(Some(Transition {
+                                                        kind: t.kind.with_direction(d),
+                                                        ..t
+                                                    }));
+                                                }
+                                            }
+                                        })
+                                        .response;
+                                    super::widgets::accessible_name(
+                                        &response,
+                                        &tr("transitions-direction"),
+                                    );
+                                }
+                                let mut seconds = t.duration.as_seconds() as f32;
+                                if ui
+                                    .add(
+                                        DragValue::new(&mut seconds)
+                                            .range(0.05..=30.0)
+                                            .speed(0.02)
+                                            .suffix(tr("transition-seconds"))
+                                            .max_decimals(2),
+                                    )
+                                    .changed()
+                                {
+                                    // Dragging the length is one undo step.
+                                    let transition = Transition {
+                                        duration: Time::from_seconds(seconds as f64),
+                                        ..t
+                                    };
+                                    app.edit_project_live("Change transition", |p| {
+                                        p.timeline.set_transition(id, edge, Some(transition))
+                                    });
+                                }
+                            }
+                            if let Some(transition) = chosen {
+                                app.finish_live_edit();
+                                app.edit("Change transition", |p| {
+                                    p.timeline.set_transition(id, edge, transition)
+                                });
+                            }
                         });
-                    }
-                    ui.end_row();
+                    },
+                );
+                if let Some(transition) = current {
+                    crate::ui::direction::cells(
+                        ui,
+                        |ui| {
+                            ui.label(
+                                RichText::new(tr("transition-easing")).color(palette.text_weak),
+                            );
+                        },
+                        |ui| {
+                            let mut easing = transition.easing;
+                            if easing_editor(ui, &mut easing, (label, id, "easing")) {
+                                app.finish_live_edit();
+                                app.edit("Change transition easing", |project| {
+                                    project.timeline.set_transition(
+                                        id,
+                                        edge,
+                                        Some(Transition {
+                                            easing,
+                                            ..transition
+                                        }),
+                                    )
+                                });
+                            }
+                        },
+                    );
                 }
             }
         });

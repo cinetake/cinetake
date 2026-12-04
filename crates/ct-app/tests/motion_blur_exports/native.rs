@@ -192,3 +192,67 @@ fn generated_media_preview_and_export_keep_center_picture_and_original_audio_onc
     assert_eq!(project, before);
     directory.close().unwrap();
 }
+
+/// The same generated decoder, player and export routes with content sampling:
+/// the clip is re-evaluated at every sample, yet each sample shows the one decoded
+/// center picture. A changing source would otherwise blend both grays.
+#[test]
+fn generated_media_content_exposure_keeps_the_decoded_center_picture() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut project = media_project(directory.path());
+    project.timeline.tracks[0].clips[0]
+        .effects
+        .motion_blur
+        .as_mut()
+        .unwrap()
+        .include_content = true;
+    let id = project.timeline.tracks[0].clips[0].id;
+    let gpu = ct_render::headless_device().unwrap();
+    let references = [expected(0, [28, 28, 28]), expected(12, [14, 14, 14])];
+    let mut player = TimelinePlayer::new(Arc::new(project.clone()), None, || {});
+    for (index, expected) in references.iter().enumerate() {
+        let at = ms(1000 + index as i64 * 100);
+        player.seek(at);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            player.update();
+            if player.frames_ready() && player.frame(id).is_some() {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "generated video preview must settle"
+            );
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(player.frame_time(id), Some(ms(1200 + index as i64 * 200)));
+        let scene = build_scene(&project, at, 1.0, &mut SceneCache::new(), |clip| {
+            player.frame(clip)
+        });
+        let target = RenderTarget::new(&gpu.device, SIZE);
+        Compositor::new(&gpu.device, &gpu.queue).render(&scene, &target);
+        same(
+            &target.read_rgba(&gpu.device, &gpu.queue),
+            expected,
+            "player preview content trail of the center picture",
+        );
+        same(
+            &render_frame(&project, at, SIZE, Some(&gpu)).unwrap(),
+            expected,
+            "offline content trail of the center picture",
+        );
+    }
+    drop(player);
+    let job = lossless_job(
+        &directory.path().join("content.mkv"),
+        (ms(1000), ms(1200)),
+        10,
+    );
+    export(&project, &job, Some(&gpu), &AtomicBool::new(false), |_| {}).unwrap();
+    let frames = decoded(&job.path);
+    assert_eq!(frames.len(), 2);
+    for (frame, expected) in frames.iter().zip(&references) {
+        same(&frame.rgba, expected, "encoded content trail");
+    }
+    directory.close().unwrap();
+}

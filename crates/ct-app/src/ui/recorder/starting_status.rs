@@ -18,7 +18,7 @@ pub fn starting_status_panel(
         // The capture-excluded bar stays dark without changing the editor theme.
         *ui.visuals_mut() = egui::Visuals::dark();
         ui.visuals_mut().override_text_color = Some(egui::Color32::WHITE);
-        ui.vertical(|ui| {
+        crate::ui::direction::vertical(ui, |ui| {
             let status = tr(if cancelling {
                 "recorder-start-canceling"
             } else {

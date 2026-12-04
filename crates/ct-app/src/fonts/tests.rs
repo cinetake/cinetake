@@ -1,6 +1,7 @@
 //! Small font-demand and lifecycle tests. No device, project or settings I/O.
 use super::*;
 
+mod bidi;
 mod lifecycle;
 mod pure;
 mod repaint;
