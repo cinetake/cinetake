@@ -14,6 +14,12 @@ and cursor effects, and export to common video formats, HTML players and SCORM 1
 - User interface in 14 languages
 - No account, no telemetry, works offline
 
+![Cinetake editor with media bin, preview, caption lane and multitrack timeline](docs/screenshots/editor.png)
+
+| Annotations | Transitions | Export |
+|---|---|---|
+| ![Annotations panel](docs/screenshots/annotations.png) | ![Transitions panel](docs/screenshots/transitions.png) | ![Export dialog](docs/screenshots/export.png) |
+
 ## Download
 
 Get the latest version from the [Releases](../../releases) page:

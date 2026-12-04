@@ -42,3 +42,4 @@ docs/shotlist-guide.md
 docs/source-transcripts.md
 docs/spectrum-band-count.md
 docs/svg-artwork.md
+docs/screenshots

@@ -30,7 +30,11 @@ param(
     [string]$FfmpegZip,
     [string]$HelperDir,
     # Maintenance push of main only (for example a CI fix): no tag, no release.
-    [switch]$NoTag
+    [switch]$NoTag,
+    # Replace a public main that holds a commit that must not stay (for example one
+    # pushed with a personal identity): the push overwrites main only while it still
+    # points at exactly this full commit id (force-with-lease).
+    [string]$ReplaceRemoteHead
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -133,7 +137,8 @@ try {
     $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$token"))
     $remote = "https://github.com/$Owner/$Repository.git"
     function Invoke-PublicPush([string[]]$Refs) {
-        git -C $Clone -c credential.helper= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" push $remote @Refs
+        $lease = if ($ReplaceRemoteHead -and $Refs -contains 'main') { @("--force-with-lease=main:$ReplaceRemoteHead") } else { @() }
+        git -C $Clone -c credential.helper= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" push @lease $remote @Refs
         if ($LASTEXITCODE -ne 0) { throw "Push of $($Refs -join ', ') failed." }
     }
     Invoke-PublicPush @('main')
