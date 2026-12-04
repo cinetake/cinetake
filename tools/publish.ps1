@@ -132,13 +132,15 @@ $env:GIT_AUTHOR_DATE = $date; $env:GIT_COMMITTER_DATE = $date
 try {
     git -C $Clone -c core.autocrlf=false add -A
     $message = if ($NoTag) { "Cinetake $Version (maintenance)" } else { "Cinetake $Version" }
-    git -C $Clone commit -q -m $message
+    if (git -C $Clone status --porcelain) { git -C $Clone commit -q -m $message }
     if (-not $NoTag) { git -C $Clone tag -a "v$Version" -m "Cinetake $Version" }
     $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$token"))
     $remote = "https://github.com/$Owner/$Repository.git"
     function Invoke-PublicPush([string[]]$Refs) {
-        $lease = if ($ReplaceRemoteHead -and $Refs -contains 'main') { @("--force-with-lease=main:$ReplaceRemoteHead") } else { @() }
-        git -C $Clone -c credential.helper= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" push @lease $remote @Refs
+        $arguments = @('-C', $Clone, '-c', 'credential.helper=', '-c', "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic", 'push')
+        if ($ReplaceRemoteHead -and $Refs -contains 'main') { $arguments += "--force-with-lease=main:$ReplaceRemoteHead" }
+        $arguments += @($remote) + $Refs
+        & git @arguments
         if ($LASTEXITCODE -ne 0) { throw "Push of $($Refs -join ', ') failed." }
     }
     Invoke-PublicPush @('main')
