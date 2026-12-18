@@ -1,4 +1,4 @@
-//! Drag selection on a restorable root viewport. No desktop image is read or stored.
+//! Window and region selection on a restorable viewport. No desktop pixels are read.
 use crate::app::window_observation;
 use ct_capture::region::{Monitor, Selection};
 use ct_i18n::tr;
@@ -12,6 +12,21 @@ mod pointer;
 #[cfg(test)]
 mod tests;
 mod window;
+#[cfg(windows)]
+mod window_picker;
+
+enum Target {
+    Region(Monitor),
+    #[cfg(windows)]
+    Windows(window_picker::Picker),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Pick {
+    Region(Selection),
+    #[cfg(windows)]
+    Window(ct_capture::win::WindowInfo),
+}
 
 #[derive(Default)]
 pub struct State {
@@ -20,12 +35,12 @@ pub struct State {
 }
 
 struct Session {
-    monitor: Monitor,
+    target: Target,
     selection: Option<Selection>,
-    drag_start: Option<[f32; 2]>,
+    drag: Option<pointer::Drag>,
     restore: window::Snapshot,
     phase: Phase,
-    result: Option<Selection>,
+    result: Option<Pick>,
     error: Option<String>,
     #[cfg(windows)]
     native: Option<ct_capture::win::RegionOverlayWindow>,
@@ -97,6 +112,39 @@ impl State {
         let selection = Selection::new(monitor.clone(), rect).ok();
         // Validate the display even when its previous region no longer fits.
         monitor.preset(monitor.size).map_err(messages::region)?;
+        self.open_overlay(ctx, Target::Region(monitor), selection, handle, observation)
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn open_windows(
+        &mut self,
+        ctx: &Context,
+        owner: Option<usize>,
+        preview: Option<Vec<ct_capture::win::WindowFrame>>,
+        observation: &window_observation::State,
+    ) -> Result<(), String> {
+        if self.is_open() {
+            return Ok(());
+        }
+        let picker = window_picker::Picker::new(ctx, owner, preview)?;
+        let handle = picker.owner;
+        self.open_overlay(
+            ctx,
+            Target::Windows(picker),
+            None,
+            handle,
+            Some(observation),
+        )
+    }
+
+    fn open_overlay(
+        &mut self,
+        ctx: &Context,
+        target: Target,
+        selection: Option<Selection>,
+        handle: Option<usize>,
+        observation: Option<&window_observation::State>,
+    ) -> Result<(), String> {
         #[cfg(windows)]
         let native = handle
             .map(ct_capture::win::RegionOverlayWindow::capture)
@@ -105,9 +153,9 @@ impl State {
         let _ = handle;
         let restore = window::Snapshot::capture(ctx, observation);
         self.session = Some(Session {
-            monitor,
+            target,
             selection,
-            drag_start: None,
+            drag: None,
             restore,
             phase: Phase::Entering(0),
             result: None,
@@ -130,6 +178,14 @@ impl State {
 }
 
 impl Session {
+    fn error_message(&self, error: String) -> String {
+        match self.target {
+            Target::Region(_) => ct_i18n::tr!("recorder-region-error", error = error),
+            #[cfg(windows)]
+            Target::Windows(_) => ct_i18n::tr!("recorder-window-error", error = error),
+        }
+    }
+
     fn confirm(&mut self, ctx: &Context) {
         #[cfg(windows)]
         if self.native.is_some()
@@ -144,15 +200,15 @@ impl Session {
                 return;
             }
         }
-        self.finish(ctx, self.selection.clone());
+        self.finish(ctx, self.selection.clone().map(Pick::Region));
     }
 
-    fn finish(&mut self, ctx: &Context, result: Option<Selection>) {
+    fn finish(&mut self, ctx: &Context, result: Option<Pick>) {
         if matches!(self.phase, Phase::Restoring) {
             return;
         }
         self.result = result;
-        self.drag_start = None;
+        self.drag = None;
         self.restore.restore(ctx);
         self.phase = Phase::Restoring;
         ctx.request_repaint();
@@ -161,7 +217,7 @@ impl Session {
 
 /// Consumes the complete frame while selecting or restoring. Returning a selection
 /// only after restoration makes the recorder draft an atomic confirmation.
-pub fn show(ui: &mut Ui, state: &mut State) -> Option<Result<Selection, String>> {
+pub fn show(ui: &mut Ui, state: &mut State) -> Option<Result<Pick, String>> {
     let mut session = state.session.take()?;
     let ctx = ui.ctx().clone();
     state.owned_frame = true;
@@ -184,14 +240,23 @@ pub fn show(ui: &mut Ui, state: &mut State) -> Option<Result<Selection, String>>
             if let Some(native) = &mut session.native
                 && let Err(error) = native.restore()
             {
-                return Some(Err(error));
+                return Some(Err(session.error_message(error)));
             }
-            return session.result.map(Ok).or_else(|| session.error.map(Err));
+            if let Some(result) = session.result.take() {
+                return Some(Ok(result));
+            }
+            return session
+                .error
+                .take()
+                .map(|error| Err(session.error_message(error)));
         }
         Phase::Entering(frame) => {
             #[cfg(windows)]
             if let Some(native) = &mut session.native
-                && let Err(error) = native.enter(&session.monitor)
+                && let Err(error) = match &session.target {
+                    Target::Region(monitor) => native.enter(monitor),
+                    Target::Windows(picker) => native.enter_desktop(picker.origin, picker.size),
+                }
             {
                 session.error = Some(error);
                 session.finish(&ctx, None);
@@ -214,12 +279,27 @@ pub fn show(ui: &mut Ui, state: &mut State) -> Option<Result<Selection, String>>
 
 fn draw(ui: &mut Ui, session: &mut Session) {
     let ctx = ui.ctx().clone();
+    let monitor = match &mut session.target {
+        Target::Region(monitor) => monitor,
+        #[cfg(windows)]
+        Target::Windows(picker) => {
+            if !matches!(session.phase, Phase::Choosing) {
+                return;
+            }
+            match picker.show(ui) {
+                Ok(Some(window)) => session.finish(&ctx, Some(Pick::Window(window))),
+                Ok(None) => {}
+                Err(error) => {
+                    session.error = Some(error);
+                    session.finish(&ctx, None);
+                }
+            }
+            return;
+        }
+    };
     let area = ctx.viewport_rect();
     let scale = ctx.pixels_per_point();
-    let expected = vec2(
-        session.monitor.size[0] as f32,
-        session.monitor.size[1] as f32,
-    );
+    let expected = vec2(monitor.size[0] as f32, monitor.size[1] as f32);
     let ready = matches!(session.phase, Phase::Choosing)
         && ((area.size() * scale) - expected).abs().max_elem() <= 2.0;
     let painter = ui.painter_at(area);
@@ -233,18 +313,28 @@ fn draw(ui: &mut Ui, session: &mut Session) {
         )
     });
     let local = |point: egui::Pos2| [point.x - area.min.x, point.y - area.min.y];
-    if ready && response.drag_started() {
-        session.drag_start = ctx.input(|input| input.pointer.press_origin()).map(local);
-        session.error = None;
-    }
-    if ready
-        && (response.dragged() || response.drag_stopped())
-        && let (Some(start), Some(end)) = (session.drag_start, response.interact_pointer_pos())
-    {
-        session.selection = pointer::drag(&session.monitor, start, local(end), scale).ok();
+    if ready {
+        let selection = if ctx.input(|input| input.modifiers.shift) {
+            None
+        } else {
+            session.selection.as_ref()
+        };
+        let grab = |point| pointer::Drag::at(selection, local(point), scale);
+        if response.drag_started_by(egui::PointerButton::Primary) {
+            session.drag = ctx.input(|input| input.pointer.press_origin()).map(grab);
+            session.error = None;
+        }
+        if let Some(drag) = session.drag.or_else(|| response.hover_pos().map(grab)) {
+            ctx.set_cursor_icon(drag.cursor());
+        }
+        if (response.dragged() || response.drag_stopped())
+            && let (Some(drag), Some(end)) = (session.drag, response.interact_pointer_pos())
+        {
+            session.selection = drag.update(monitor, local(end), scale).ok();
+        }
     }
     if response.drag_stopped() {
-        session.drag_start = None;
+        session.drag = None;
     }
     if let Some(selection) = &session.selection {
         let [x, y, w, h] = selection.rect();
@@ -258,14 +348,18 @@ fn draw(ui: &mut Ui, session: &mut Session) {
             Stroke::new(2.0, crate::theme::brand::ACCENT_HOVER),
             StrokeKind::Inside,
         );
-        for corner in [
+        for handle in [
             rect.left_top(),
+            rect.center_top(),
             rect.right_top(),
+            rect.right_center(),
             rect.right_bottom(),
+            rect.center_bottom(),
             rect.left_bottom(),
+            rect.left_center(),
         ] {
             painter.rect_filled(
-                Rect::from_center_size(corner, vec2(7.0, 7.0)),
+                Rect::from_center_size(handle, vec2(7.0, 7.0)),
                 1,
                 Color32::WHITE,
             );
@@ -317,9 +411,7 @@ fn draw(ui: &mut Ui, session: &mut Session) {
                     ui.horizontal_wrapped(|ui| {
                         let accept = ui
                             .add_enabled(
-                                ready
-                                    && session.drag_start.is_none()
-                                    && session.selection.is_some(),
+                                ready && session.drag.is_none() && session.selection.is_some(),
                                 egui::Button::new(tr("recorder-region-use")),
                             )
                             .clicked();

@@ -603,6 +603,15 @@ mod recording_hook_errors;
 
 #[cfg(windows)]
 #[test]
+fn recording_source_gallery_scenarios() {
+    let _guard = UI_SCENARIOS
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    recording_finishing::source_gallery_flow();
+}
+
+#[cfg(windows)]
+#[test]
 fn recording_finishing_scenarios() {
     let _guard = UI_SCENARIOS
         .lock()

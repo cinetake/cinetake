@@ -44,6 +44,7 @@ mod remote_controls_tests;
 #[cfg(test)]
 mod restore_cancel_tests;
 pub(crate) mod restore_commands;
+mod source_picker;
 mod starting;
 mod starting_status;
 #[cfg(test)]
@@ -114,6 +115,8 @@ pub struct RecorderDialog {
     kind: SourceKind,
     monitors: Vec<MonitorInfo>,
     windows: Vec<WindowInfo>,
+    window_preview: Option<Vec<win::WindowFrame>>,
+    source_picker: Option<source_picker::Picker>,
     microphones: Vec<String>,
     monitor: Option<usize>,
     window: Option<usize>,
@@ -144,7 +147,8 @@ impl RecorderDialog {
         Self::from_devices(
             defaults,
             win::monitors(),
-            win::windows(),
+            // The picker reads live windows when it opens, after setup.
+            Vec::new(),
             ct_capture::audio::input_devices(),
             WebcamSetup::new_with_defaults(defaults),
         )
@@ -187,6 +191,8 @@ impl RecorderDialog {
                 RecordingSource::Region => SourceKind::Region,
             },
             windows,
+            window_preview: None,
+            source_picker: None,
             use_microphone: defaults.microphone && !missing_microphone && !microphones.is_empty(),
             microphones,
             microphone,
@@ -219,6 +225,17 @@ impl RecorderDialog {
         if self.window == Some(owner) {
             self.window = None;
         }
+    }
+
+    /// Offscreen UI harness: use supplied frames without querying or moving native windows.
+    pub fn set_window_preview(&mut self, frames: Vec<win::WindowFrame>) {
+        self.window_preview = Some(frames);
+    }
+
+    pub(crate) fn apply_window_selection(&mut self, window: WindowInfo) {
+        self.window = Some(window.handle);
+        self.windows = vec![window];
+        self.window_error = None;
     }
 
     /// Whether a camera was found (the webcam row is usable).
@@ -429,10 +446,21 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
     };
     microphone_check_ui::sync(&mut dialog);
     dialog.exclude_owner_window(app.window_handle);
+    if let Some(mut picker) = dialog.source_picker.take() {
+        if picker.show(ctx, &mut dialog) {
+            dialog.source_picker = Some(picker);
+        } else {
+            ctx.request_repaint();
+        }
+        app.state.recorder_dialog = Some(dialog);
+        return;
+    }
     let previous_source = (dialog.kind, dialog.window);
     let mut start = false;
     let mut close = false;
     let mut select_region = false;
+    let mut select_window = false;
+    let mut browse = false;
     let modal = Modal::new(Id::new("recorder_dialog")).show_mirrored(ctx, |ui| {
         ui.set_width(500.0);
         ui.horizontal(|ui| {
@@ -479,7 +507,7 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
                 );
 
                 match dialog.kind {
-                    SourceKind::Display | SourceKind::Region => {
+                    SourceKind::Region => {
                         crate::ui::direction::cells(
                             ui,
                             |ui| {
@@ -528,31 +556,58 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
                             },
                         );
                     }
-                    SourceKind::Window => {
+                    SourceKind::Window | SourceKind::Display => {
+                        let window = dialog.kind == SourceKind::Window;
                         crate::ui::direction::cells(
                             ui,
                             |ui| {
-                                ui.label(tr("source-window"));
+                                ui.label(tr(if window {
+                                    "source-window"
+                                } else {
+                                    "source-display"
+                                }));
                             },
                             |ui| {
-                                let selected = dialog
-                                    .window
-                                    .and_then(|h| dialog.windows.iter().find(|w| w.handle == h))
-                                    .map(|w| w.title.clone())
-                                    .unwrap_or_else(|| tr("recorder-pick-window"));
-                                egui::ComboBox::from_id_salt("rec_window")
-                                    .width(320.0)
-                                    .selected_text(selected)
-                                    .show_choices(ui, |ui| {
-                                        for w in &dialog.windows {
-                                            let text = format!("{} ({})", w.title, w.process);
-                                            ui.selectable_value(
-                                                &mut dialog.window,
-                                                Some(w.handle),
-                                                text,
-                                            );
+                                crate::ui::direction::vertical(ui, |ui| {
+                                    ui.set_width(320.0);
+                                    if !window && let Some(m) = dialog.monitor_info() {
+                                        ui.add(
+                                            egui::Label::new(source_picker::monitor_label(m))
+                                                .truncate(),
+                                        );
+                                    } else if window
+                                        && let Some(window) = dialog
+                                            .windows
+                                            .iter()
+                                            .find(|w| Some(w.handle) == dialog.window)
+                                    {
+                                        ui.add(egui::Label::new(&window.title).truncate())
+                                            .on_hover_text(format!(
+                                                "{}\n{}",
+                                                window.title, window.process
+                                            ));
+                                    }
+                                    ui.horizontal(|ui| {
+                                        let label = tr(if window {
+                                            "recorder-pick-window"
+                                        } else {
+                                            "recorder-pick-display"
+                                        });
+                                        let button =
+                                            ui.button(format!("{}  {label}", icon::SQUARES_FOUR));
+                                        crate::ui::widgets::accessible_name(&button, &label);
+                                        browse = button.clicked();
+                                        if window {
+                                            select_window = crate::ui::widgets::icon_button(
+                                                ui,
+                                                icon::CROSSHAIR,
+                                                &tr("recorder-on-desktop"),
+                                                true,
+                                            )
+                                            .clicked();
                                         }
                                     });
+                                });
                             },
                         );
                     }
@@ -781,11 +836,27 @@ pub fn show_dialog(ctx: &Context, app: &mut EditorApp) {
     if previous_source != (dialog.kind, dialog.window) {
         dialog.window_error = None;
     }
-    if close || select_region || start {
+    if close || select_region || select_window || browse || start {
         dialog.microphone_check.stop();
         dialog.microphone_check_for = None;
     }
-    if select_region {
+    if browse {
+        dialog.source_picker = Some(source_picker::Picker::new(ctx, &dialog, app.window_handle));
+        app.state.recorder_dialog = Some(dialog);
+        ctx.request_repaint();
+    } else if select_window {
+        app.finish_live_edit();
+        app.player.pause();
+        if let Err(error) = app.state.recorder_region.open_windows(
+            ctx,
+            app.window_handle,
+            dialog.window_preview.clone(),
+            &app.window_observation,
+        ) {
+            app.notify(ct_i18n::tr!("recorder-window-error", error = error), true);
+        }
+        app.state.recorder_dialog = Some(dialog);
+    } else if select_region {
         let monitor = dialog.monitor_info().map(MonitorInfo::geometry);
         if let Some(monitor) = monitor {
             app.finish_live_edit();

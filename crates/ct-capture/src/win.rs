@@ -31,6 +31,9 @@ use windows_capture::settings::{
 };
 use windows_capture::window::Window;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Dwm::{
+    DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute,
+};
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection,
     DIB_RGB_COLORS, DeleteDC, DeleteObject, GetObjectW, SelectObject,
@@ -179,6 +182,72 @@ pub fn windows() -> Vec<WindowInfo> {
         .collect()
 }
 
+pub fn desktop_bounds() -> ([i32; 2], [u32; 2]) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+        SM_YVIRTUALSCREEN,
+    };
+    // SAFETY: read-only virtual desktop metrics in the UI thread's DPI context.
+    unsafe {
+        (
+            [
+                GetSystemMetrics(SM_XVIRTUALSCREEN),
+                GetSystemMetrics(SM_YVIRTUALSCREEN),
+            ],
+            [
+                GetSystemMetrics(SM_CXVIRTUALSCREEN) as u32,
+                GetSystemMetrics(SM_CYVIRTUALSCREEN) as u32,
+            ],
+        )
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct WindowFrame {
+    pub window: WindowInfo,
+    pub origin: [i32; 2],
+    pub size: [u32; 2],
+}
+
+/// EnumWindows order is front to back. WindowFromPoint would hit the picker itself.
+pub fn window_frames(owner: usize) -> Vec<WindowFrame> {
+    use windows_sys::Win32::Graphics::Gdi::{MONITOR_DEFAULTTONULL, MonitorFromWindow};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetShellWindow, IsIconic};
+    // SAFETY: read-only shell handle query.
+    let shell = unsafe { GetShellWindow() } as usize;
+    windows()
+        .into_iter()
+        .filter_map(|window| {
+            let handle = window.handle;
+            if handle == owner || handle == shell {
+                return None;
+            }
+            let mut cloaked = 0u32;
+            // SAFETY: read-only HWND queries. DWMWA_CLOAKED writes a DWORD.
+            unsafe {
+                if IsIconic(handle as HWND) != 0
+                    || MonitorFromWindow(handle as HWND, MONITOR_DEFAULTTONULL).is_null()
+                    || (DwmGetWindowAttribute(
+                        handle as HWND,
+                        DWMWA_CLOAKED as u32,
+                        (&raw mut cloaked).cast(),
+                        std::mem::size_of::<u32>() as u32,
+                    ) >= 0
+                        && cloaked != 0)
+                {
+                    return None;
+                }
+            }
+            let (origin, size) = window_rect(handle)?;
+            Some(WindowFrame {
+                window,
+                origin,
+                size,
+            })
+        })
+        .collect()
+}
+
 /// Top-left corner and size of a window in virtual-screen pixels.
 ///
 /// This is the visible frame, which is what window capture delivers. `GetWindowRect`
@@ -201,19 +270,13 @@ pub fn window_rect(handle: usize) -> Option<([i32; 2], [u32; 2])> {
 /// The window frame as drawn by DWM (`DWMWA_EXTENDED_FRAME_BOUNDS`), in physical
 /// screen pixels.
 fn extended_frame_bounds(handle: usize) -> Option<RECT> {
-    // windows-sys is built without its Dwm feature; this is the one function needed.
-    #[link(name = "dwmapi")]
-    unsafe extern "system" {
-        fn DwmGetWindowAttribute(hwnd: HWND, attribute: u32, value: *mut c_void, size: u32) -> i32;
-    }
-    const DWMWA_EXTENDED_FRAME_BOUNDS: u32 = 9;
     let mut rect = RECT::default();
     // SAFETY: the attribute is a RECT and its size is passed along; an invalid handle
     // only makes the call fail.
     let result = unsafe {
         DwmGetWindowAttribute(
             handle as HWND,
-            DWMWA_EXTENDED_FRAME_BOUNDS,
+            DWMWA_EXTENDED_FRAME_BOUNDS as u32,
             &mut rect as *mut RECT as *mut c_void,
             std::mem::size_of::<RECT>() as u32,
         )
@@ -462,12 +525,23 @@ pub fn cursor_state() -> Option<([i32; 2], usize, bool)> {
     }
 }
 
+/// Read a shared application icon for a source tile. A stale HWND or a class
+/// without an icon just leaves the picker to use its generic window symbol.
+pub fn window_icon(handle: usize) -> Option<CursorImage> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GCLP_HICON, GCLP_HICONSM, GetClassLongPtrW};
+    [GCLP_HICONSM, GCLP_HICON].into_iter().find_map(|index| {
+        // SAFETY: class icons are borrowed. GetIconInfo accepts both icons and cursors.
+        let icon = unsafe { GetClassLongPtrW(handle as HWND, index) };
+        (icon != 0).then(|| cursor_image(icon)).flatten()
+    })
+}
+
 /// Renders a cursor shape to straight-alpha RGBA. Alpha is reconstructed by drawing
 /// the cursor on black and on white; inverting (XOR) pixels become opaque black.
 pub fn cursor_image(handle: usize) -> Option<CursorImage> {
     let cursor = handle as HCURSOR;
     // SAFETY: GDI calls on objects created and released here; `cursor` is a live handle
-    // returned by GetCursorInfo (shared system cursors are never destroyed).
+    // returned by GetCursorInfo or a borrowed class icon. Neither is destroyed.
     unsafe {
         let mut icon: ICONINFO = std::mem::zeroed();
         if GetIconInfo(cursor, &mut icon) == 0 {

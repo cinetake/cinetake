@@ -2727,7 +2727,7 @@ impl EditorApp {
         if self.state.recorder_region.owns_frame() {
             if let Some(result) = ui::recorder_region::show(ui, &mut self.state.recorder_region) {
                 match result {
-                    Ok(selection) => {
+                    Ok(ui::recorder_region::Pick::Region(selection)) => {
                         #[cfg(windows)]
                         if let Some(dialog) = &mut self.state.recorder_dialog {
                             dialog.apply_selection(selection);
@@ -2737,9 +2737,13 @@ impl EditorApp {
                         #[cfg(not(windows))]
                         let _ = selection;
                     }
-                    Err(error) => {
-                        self.notify(ct_i18n::tr!("recorder-region-error", error = error), true)
+                    #[cfg(windows)]
+                    Ok(ui::recorder_region::Pick::Window(window)) => {
+                        if let Some(dialog) = &mut self.state.recorder_dialog {
+                            dialog.apply_window_selection(window);
+                        }
                     }
+                    Err(error) => self.notify(error, true),
                 }
             }
             self.state.queued.clear();

@@ -7,7 +7,7 @@ fn run(ctx: &Context, input: egui::RawInput, paint: impl FnMut(&mut Ui)) -> egui
     output
 }
 
-fn monitor() -> Monitor {
+pub(super) fn monitor() -> Monitor {
     Monitor {
         id: "display".into(),
         origin: [-1600, 100],
@@ -83,7 +83,7 @@ fn frame(
     ctx: &Context,
     state: &mut State,
     input: egui::RawInput,
-) -> (egui::FullOutput, Option<Result<Selection, String>>) {
+) -> (egui::FullOutput, Option<Result<Pick, String>>) {
     let mut result = None;
     let output = run(ctx, input, |ui| {
         state.begin_frame();
@@ -203,10 +203,10 @@ fn one_confirmed_drag_replaces_the_draft_once_after_restoration() {
             .session
             .as_mut()
             .unwrap()
-            .finish(ui.ctx(), Some(selected.clone()))
+            .finish(ui.ctx(), Some(Pick::Region(selected.clone())))
     });
     let (_, result) = frame(&ctx, &mut state, Default::default());
-    assert_eq!(result.unwrap().unwrap(), selected);
+    assert_eq!(result.unwrap().unwrap(), Pick::Region(selected));
     let (_, result) = frame(&ctx, &mut state, Default::default());
     assert!(result.is_none());
 }

@@ -59,10 +59,22 @@ impl RegionOverlayWindow {
     }
 
     pub fn enter(&mut self, monitor: &crate::region::Monitor) -> Result<(), String> {
-        let window = own_window(self.hwnd)?;
         super::selected_monitor(monitor)?;
-        let width = i32::try_from(monitor.size[0]).map_err(|error| error.to_string())?;
-        let height = i32::try_from(monitor.size[1]).map_err(|error| error.to_string())?;
+        self.place(monitor.origin, monitor.size)
+    }
+
+    /// Window picking uses the entire virtual desktop, including negative origins.
+    pub fn enter_desktop(&mut self, origin: [i32; 2], size: [u32; 2]) -> Result<(), String> {
+        if super::desktop_bounds() != (origin, size) {
+            return Err("display layout changed".into());
+        }
+        self.place(origin, size)
+    }
+
+    fn place(&mut self, origin: [i32; 2], size: [u32; 2]) -> Result<(), String> {
+        let window = own_window(self.hwnd)?;
+        let width = i32::try_from(size[0]).map_err(|error| error.to_string())?;
+        let height = i32::try_from(size[1]).map_err(|error| error.to_string())?;
         self.pending_restore = true;
         let result = (|| {
             // SAFETY: only this application's checked top-level window is changed.
@@ -78,8 +90,8 @@ impl RegionOverlayWindow {
                     SetWindowPos(
                         window,
                         HWND_TOPMOST,
-                        monitor.origin[0],
-                        monitor.origin[1],
+                        origin[0],
+                        origin[1],
                         width,
                         height,
                         SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_SHOWWINDOW,

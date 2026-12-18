@@ -92,7 +92,22 @@ fn scenario(language: Language, suffix: &str) {
         } else {
             (end, start)
         };
+        // On re-entry the previous region is active. Shift starts a fresh
+        // rectangle even when the press would grab its edge or interior.
+        if index > 0 {
+            assert_eq!(
+                app(&mut h)
+                    .state
+                    .recorder_region
+                    .selection()
+                    .unwrap()
+                    .rect(),
+                previous
+            );
+            h.event(egui::Event::ModifiersChanged(Modifiers::SHIFT));
+        }
         drag(&mut h, from, to);
+        h.event(egui::Event::ModifiersChanged(Modifiers::NONE));
         h.run_idle();
         let expected = [x as u32, 520, 1280 - x as u32, 320];
         assert_eq!(
@@ -104,6 +119,32 @@ fn scenario(language: Language, suffix: &str) {
                 .rect(),
             expected,
             "physical geometry at {ppp}"
+        );
+        // Grow from a corner, shrink from the opposite edge, then move.
+        let point = |x, y| egui::pos2(x / ppp, y / ppp);
+        drag(&mut h, end, point(1360.0, 880.0));
+        assert_eq!(
+            app(&mut h)
+                .state
+                .recorder_region
+                .selection()
+                .unwrap()
+                .rect(),
+            [x as u32, 520, 1360 - x as u32, 360]
+        );
+        drag(&mut h, point(x, 650.0), point(x + 40.0, 700.0));
+        drag(&mut h, point(700.0, 650.0), point(720.0, 610.0));
+        h.run_idle();
+        let expected = [x as u32 + 60, 480, 1320 - x as u32, 360];
+        assert_eq!(
+            app(&mut h)
+                .state
+                .recorder_region
+                .selection()
+                .unwrap()
+                .rect(),
+            expected,
+            "adjusted geometry at {ppp}"
         );
         assert_eq!(
             app(&mut h).state.recorder_dialog.as_ref().unwrap().region(),
