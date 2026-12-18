@@ -88,7 +88,7 @@ fn thumbnail(frame: &GrabbedFrame) -> Option<ColorImage> {
     // Resize BGRA directly. Only the small result needs channel conversion.
     let src = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(w, h, frame.bgra.as_slice())?;
     let mut pixels = image::imageops::thumbnail(&src, width, height).into_raw();
-    for pixel in pixels.chunks_exact_mut(4) {
+    for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
         pixel[3] = 255;
     }
